@@ -15,7 +15,6 @@ import TamagotchiHome from '../components/os/TamagotchiHome';
 import { getDailyScheduleForChar } from '../utils/dailySchedule';
 import { useLocalDateKey } from '../hooks/useLocalDateKey';
 import { resolveCharTimeZone } from '../utils/timezone';
-import TimeContractCalendar from '../components/schedule/TimeContractCalendar';
 import { resolveTimeContractTheme } from '../utils/timeContract';
 import { trackEvent } from '../utils/analytics';
 import { launcherOrderForSave } from '../utils/packageHiddenEntries';
@@ -492,7 +491,7 @@ const Launcher: React.FC<{ staticPreview?: boolean }> = ({ staticPreview = false
   const page2QuadB = useMemo(() => page2Apps.slice(4, 8), [page2Apps]);
 
   // Total pages = App Pages + 1 Widget Page
-  const totalPages = appPages.length + 1;
+  const totalPages = appPages.length; // 兔子机：无日历页
 
   useEffect(() => { activePageIndexRef.current = activePageIndex; }, [activePageIndex]);
 
@@ -1098,17 +1097,7 @@ const Launcher: React.FC<{ staticPreview?: boolean }> = ({ staticPreview = false
               </div>
           ))}
 
-          {/* Final Page: Widgets */}
-          <TimeContractCalendar
-            contentColor={contentColor}
-            openApp={openApp}
-            anniversaries={anniversaries}
-            tasks={calendarTasks}
-            mode={resolveTimeContractTheme(theme.scheduleAppTheme)}
-            characters={characters}
-            acnh={acnh}
-            paper={paper}
-          />
+          {/* 兔子机：已移除日历页，桌面只保留 App 页 */}
 
       </div>
 
