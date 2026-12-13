@@ -5,6 +5,7 @@ import type { APIConfig, CharacterProfile, UserProfile } from '../types';
 import { ContextBuilder } from './context';
 import { resolveDialogueApi } from './characterApi';
 import { safeResponseJson, extractContent, formatApiErrorPayload } from './safeApi';
+import { affectionProactiveMultiplier, affectionChatLinkDailyMax } from './affectionTone';
 
 export const CHAT_LINK_KEY = 'tuzi:chat-link:v1';
 const MAX_PENDING = 50;
@@ -17,7 +18,8 @@ export type ChatLinkKind =
   | 'offline_comment'  // 离线评论/留言
   | 'gift_received'    // 用户送礼给角色
   | 'cart_buy'         // 叫角色帮买购物车
-  | 'proactive_gift';  // 角色主动送礼给用户
+  | 'proactive_gift'   // 角色主动送礼给用户
+  | 'affection_up';    // 亲密度升档
 
 export interface ChatLinkEvent {
   id: string;
@@ -93,7 +95,12 @@ export function queueChatLinkEvent(args: {
   createdAt?: number; chance?: number;
 }): boolean {
   try {
-    if (args.chance !== undefined && Math.random() > args.chance) return false;
+    // 兔子机亲密度缩放：入队概率乘亲密度倍率（0亲密度x0.4 / 50x1.0 / 100x1.6），
+    // 亲密度低时克制、高时更主动；chance=1 的用户主动事件不受影响（封顶 1）。
+    if (args.chance !== undefined) {
+      const scaled = Math.min(1, args.chance * affectionProactiveMultiplier(args.charId));
+      if (Math.random() > scaled) return false;
+    }
     const store = loadStore();
     if (!store.enabled) return false;
     if (store.pending.some(e => e.id === args.id)) return false;
@@ -118,7 +125,8 @@ export function peekChatLinkEvents(charId: string): ChatLinkEvent[] {
     saveStore(store);
   }
   const sentToday = store.sentLog[`${charId}:${dateKey(now)}`] || 0;
-  const quota = CHAT_LINK_DAILY_MAX - sentToday;
+  // 每日上限随亲密度：陌生1 / 熟悉·亲近2 / 亲密3（开关关时保持2）
+  const quota = affectionChatLinkDailyMax(charId) - sentToday;
   if (quota <= 0) return [];
   return fresh.filter(e => e.charId === charId).slice(0, quota);
 }

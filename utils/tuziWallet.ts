@@ -7,6 +7,8 @@ import { ContextBuilder } from './context';
 import { resolveDialogueApi } from './characterApi';
 import { safeResponseJson, extractContent, formatApiErrorPayload } from './safeApi';
 import { novelId, type NovelChapter } from './novelComments';
+import { affectionTierOf, AFFECTION_TIER_LABEL, claimAffectionTierFeedback } from './affectionTone';
+import { queueChatLinkEvent } from './chatLinkEvents';
 
 export const CURRENCY_NAME = '兔子币';
 export const INITIAL_BALANCE = 500; // 首次打开钱包的启动金
@@ -159,8 +161,21 @@ export function affectionOf(store: WalletStore, charId: string): number {
 }
 
 export function addAffection(store: WalletStore, charId: string, delta: number): number {
-  const next = Math.max(0, Math.min(100, affectionOf(store, charId) + Math.round(delta)));
+  const prev = affectionOf(store, charId);
+  const next = Math.max(0, Math.min(100, prev + Math.round(delta)));
   store.affection[charId] = next;
+  // 兔子机：亲密度升档时偶尔在私聊里提一句（同一角色同一档 7 天内只提一次，防刷；
+  // 开关关或联动关时 claim/queue 内部会静默跳过）。
+  const prevTier = affectionTierOf(prev);
+  const nextTier = affectionTierOf(next);
+  if (next > prev && nextTier !== prevTier && claimAffectionTierFeedback(charId, nextTier)) {
+    queueChatLinkEvent({
+      id: `link-affection-up-${charId}-${nextTier}-${Date.now()}`,
+      charId, kind: 'affection_up',
+      detail: `最近和对方走得更近了，关系到了「${AFFECTION_TIER_LABEL[nextTier]}」的程度，心里有点不一样的感觉，想在私聊里自然流露一点（不要提亲密度或分数）`,
+      chance: 0.8,
+    });
+  }
   return next;
 }
 

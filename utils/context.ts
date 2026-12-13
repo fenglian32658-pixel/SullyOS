@@ -31,6 +31,7 @@ import {
 import { buildSARModulePrompt } from './vrWorld/sarModuleRuntime';
 import { filterWorldbooksForScene, isWorldbookSceneAllowed, type WorldbookSceneId } from './worldbookScenes';
 import { conciseChatRuleForScene } from './conciseChatMode';
+import { affectionToneRuleForScene } from './affectionTone';
 
 /**
  * Memory Central
@@ -843,9 +844,11 @@ async function resolveCharacterContext(input: CharacterContextInput) {
     const instructedContext = typeof input.instructions === 'function'
         ? input.instructions(rawCoreContext)
         : [rawCoreContext, input.instructions].filter(Boolean).join('\n\n');
-    // 兔子机简洁模式：只在私聊/群聊场景、且用户在设置里开启时，追加到核心提示词末尾。
+    // 兔子机简洁模式 + 亲密度语气：只在私聊/群聊场景追加到核心提示词末尾，两者共存
+    // （简洁模式管长度，亲密度管关系温度）。
     const conciseRule = conciseChatRuleForScene(input.scene, char.id);
-    const coreContext = conciseRule ? `${instructedContext}\n\n${conciseRule}` : instructedContext;
+    const affectionRule = affectionToneRuleForScene(input.scene, char.id);
+    const coreContext = [instructedContext, affectionRule, conciseRule].filter(Boolean).join('\n\n');
     return { coreContext, sections };
 }
 

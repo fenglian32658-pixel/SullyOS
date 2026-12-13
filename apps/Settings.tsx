@@ -2,6 +2,7 @@ import BackupProgressDialog from '../components/settings/BackupProgressDialog';
 import { ApiInput, ApiTextarea, ApiSecretInput } from '../components/settings/ApiInput';
 import AwarenessSwitch from '../components/settings/AwarenessSwitch';
 import { isConciseChatModeEnabled, setConciseChatModeEnabled } from '../utils/conciseChatMode';
+import { isAffectionToneEnabled, setAffectionToneEnabled } from '../utils/affectionTone';
 import { listUserSpaces } from '../utils/userSpaces';
 import { errorDetails } from '../utils/errorSelfCheck';
 import { BackupMissingAssetsNotice } from '../components/BackupMissingAssetsNotice';
@@ -725,6 +726,7 @@ const Settings: React.FC = () => {
 
   const [confirmAppearanceReset, setConfirmAppearanceReset] = useState(false);
   const [conciseChatMode, setConciseChatMode] = useState(() => isConciseChatModeEnabled());
+  const [affectionTone, setAffectionTone] = useState(() => isAffectionToneEnabled());
   const [resettingAppearance, setResettingAppearance] = useState(false);
   const handleAppearanceEmergencyReset = async () => {
     setResettingAppearance(true);
@@ -2492,6 +2494,13 @@ const Settings: React.FC = () => {
                     <p className="text-xs text-slate-500 leading-relaxed mt-1">开启后私聊和群聊像真人发微信：短句一到三句，不复述、不总结、不重复，少心理和环境描写。剧情见面和小说的长文本不受影响。默认关闭。</p>
                 </div>
                 <AwarenessSwitch aria-label="简洁模式" checked={conciseChatMode} onChange={e => { setConciseChatMode(e.target.checked); setConciseChatModeEnabled(e.target.checked); }} />
+            </div>
+            <div className="flex items-center justify-between gap-3 mt-4">
+                <div>
+                    <div className="text-sm font-bold text-slate-700">亲密度影响语气</div>
+                    <p className="text-xs text-slate-500 leading-relaxed mt-1">开启后角色语气随亲密度自然变化（陌生有分寸、亲密有偏爱，冷淡角色是对你例外），主动找你的频率也随亲密度增减。默认开启。</p>
+                </div>
+                <AwarenessSwitch aria-label="亲密度影响语气" checked={affectionTone} onChange={e => { setAffectionTone(e.target.checked); setAffectionToneEnabled(e.target.checked); }} />
             </div>
         </SettingsSection>}
 
