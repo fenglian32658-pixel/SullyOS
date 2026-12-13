@@ -281,6 +281,7 @@ const DESKTOP_SKINS: DesktopSkinOption[] = [
     swatch: DEFAULT_WALLPAPER,
     config: {
       skin: 'default',
+      darkMode: false,
       ...DEFAULT_PAPER_APPEARANCE,
       wallpaper: DEFAULT_WALLPAPER,
     },
