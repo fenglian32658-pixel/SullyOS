@@ -481,7 +481,7 @@ const Launcher: React.FC<{ staticPreview?: boolean }> = ({ staticPreview = false
       for (let i = 0; i < gridApps.length; i += APPS_PER_PAGE) {
           pages.push(gridApps.slice(i, i + APPS_PER_PAGE));
       }
-      while (pages.length < 3) pages.push([]);
+      if (pages.length === 0) pages.push([]); // 兔子机：不补空页
       return pages;
   }, [gridApps]);
 
