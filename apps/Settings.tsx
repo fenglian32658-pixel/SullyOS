@@ -1,6 +1,7 @@
 import BackupProgressDialog from '../components/settings/BackupProgressDialog';
 import { ApiInput, ApiTextarea, ApiSecretInput } from '../components/settings/ApiInput';
 import AwarenessSwitch from '../components/settings/AwarenessSwitch';
+import { isConciseChatModeEnabled, setConciseChatModeEnabled } from '../utils/conciseChatMode';
 import { listUserSpaces } from '../utils/userSpaces';
 import { errorDetails } from '../utils/errorSelfCheck';
 import { BackupMissingAssetsNotice } from '../components/BackupMissingAssetsNotice';
@@ -723,6 +724,7 @@ const Settings: React.FC = () => {
   );
 
   const [confirmAppearanceReset, setConfirmAppearanceReset] = useState(false);
+  const [conciseChatMode, setConciseChatMode] = useState(() => isConciseChatModeEnabled());
   const [resettingAppearance, setResettingAppearance] = useState(false);
   const handleAppearanceEmergencyReset = async () => {
     setResettingAppearance(true);
@@ -2482,6 +2484,17 @@ const Settings: React.FC = () => {
 
         </SettingsSection>}
         
+        {/* 兔子机：聊天简洁模式 */}
+        {!entry && <SettingsSection title="聊天" icon={<div className="p-2 bg-emerald-100 rounded-xl text-emerald-600"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm3.75 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm3.75 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.227C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z" /></svg></div>}>
+            <div className="flex items-center justify-between gap-3">
+                <div>
+                    <div className="text-sm font-bold text-slate-700">简洁模式</div>
+                    <p className="text-xs text-slate-500 leading-relaxed mt-1">开启后私聊和群聊像真人发微信：短句一到三句，不复述、不总结、不重复，少心理和环境描写。剧情见面和小说的长文本不受影响。默认关闭。</p>
+                </div>
+                <AwarenessSwitch aria-label="简洁模式" checked={conciseChatMode} onChange={e => { setConciseChatMode(e.target.checked); setConciseChatModeEnabled(e.target.checked); }} />
+            </div>
+        </SettingsSection>}
+
         {/* 数据备份区域 */}
         {(!entry || section === 'backup') && <SettingsSection
             // 名字保持「备份与恢复」：提醒弹窗、文档和救援页（Worker 内）都写着「设置 → 备份与恢复」
