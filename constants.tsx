@@ -91,6 +91,7 @@ export const INSTALLED_APPS: AppConfig[] = [
   // 家园不再做独立桌面图标，改从「小小窝 · 像素家园」里进入（openApp(AppID.WorldHome) 仍可渲染）
   // { id: AppID.WorldHome, name: '家园', icon: 'WorldHome', color: 'emerald' },
   { id: AppID.FriendFeed, name: '微博', icon: 'FriendFeed', color: 'emerald' },
+  { id: AppID.Date, name: '剧情见面', icon: 'Date', color: 'pink' }, // 兔子机：新剧情见面复用 AppID.Date 入口
   // { id: AppID.Browser, name: '浏览器', icon: 'Browser', color: 'blue' }, // Hidden
   { id: AppID.User, name: '档案', icon: 'User', color: 'blue' },
   // { id: AppID.Handbook, name: '手账', icon: 'Handbook', color: 'fuchsia' }, // Hidden temporarily, pending update
