@@ -243,3 +243,118 @@ metadata: { source: 'story_meet', storyMeetSessionId: sessionId, storyMeetTurnId
 // 写消息库失败不阻断剧情，存档仍在 localStorage
 }
 }
+
+// ===== 兔子机 · 私聊邀请卡（邀请卡进私聊） =====
+const CHAT_INVITE_KEY = 'tuzi:story-meet-chat-invite:v1';
+
+export interface StoryMeetChatInviteState {
+  /** 主动邀请卡开关，默认开 */
+  enabled: boolean;
+  /** 每角色最近一次主动邀请的本地日期（防刷：一天最多一张） */
+  lastProactiveDateByChar: Record<string, string>;
+  /** 私聊里接受后待开局的邀请，剧情见面 App 打开时消费 */
+  pendingAccept?: StoryMeetInvite | null;
+}
+
+export function loadStoryMeetChatInviteState(): StoryMeetChatInviteState {
+  try {
+    const raw = localStorage.getItem(CHAT_INVITE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<StoryMeetChatInviteState>;
+      return {
+        enabled: p.enabled !== false,
+        lastProactiveDateByChar: p.lastProactiveDateByChar && typeof p.lastProactiveDateByChar === 'object' ? p.lastProactiveDateByChar : {},
+        pendingAccept: p.pendingAccept || null,
+      };
+    }
+  } catch { /* 静默 */ }
+  return { enabled: true, lastProactiveDateByChar: {}, pendingAccept: null };
+}
+
+export function saveStoryMeetChatInviteState(state: StoryMeetChatInviteState): void {
+  try { localStorage.setItem(CHAT_INVITE_KEY, JSON.stringify(state)); } catch { /* 静默 */ }
+}
+
+export function isStoryMeetChatInviteEnabled(): boolean {
+  return loadStoryMeetChatInviteState().enabled;
+}
+
+export function setStoryMeetChatInviteEnabled(enabled: boolean): void {
+  const state = loadStoryMeetChatInviteState();
+  state.enabled = enabled;
+  saveStoryMeetChatInviteState(state);
+}
+
+function localDateKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 亲密度读钱包（tuzi:wallet:v1 的 affection，默认 50），不 import 钱包模块避免耦合。 */
+export function storyMeetAffectionOf(charId: string): number {
+  try {
+    const raw = localStorage.getItem('tuzi:wallet:v1');
+    if (raw) {
+      const p = JSON.parse(raw) as { affection?: Record<string, number> };
+      const v = p.affection?.[charId];
+      if (typeof v === 'number') return Math.max(0, Math.min(100, v));
+    }
+  } catch { /* 静默 */ }
+  return 50;
+}
+
+/**
+ * 主动邀请资格：开关开、今天还没主动发过，再按亲密度小概率命中。
+ * 亲密度 50 约 8%，100 约 18%，0 约 3%。命中与否都由调用方在真正发出后 mark。
+ */
+export function shouldProactiveStoryMeetInvite(charId: string): boolean {
+  const state = loadStoryMeetChatInviteState();
+  if (!state.enabled) return false;
+  if (state.lastProactiveDateByChar[charId] === localDateKey()) return false;
+  const affection = storyMeetAffectionOf(charId);
+  const probability = 0.03 + (affection / 100) * 0.15;
+  return Math.random() < probability;
+}
+
+export function markProactiveStoryMeetInvite(charId: string): void {
+  const state = loadStoryMeetChatInviteState();
+  state.lastProactiveDateByChar[charId] = localDateKey();
+  saveStoryMeetChatInviteState(state);
+}
+
+/** 私聊接受邀请：把邀请排队，剧情见面 App 打开时以它开局。 */
+export function queuePendingStoryMeetAccept(invite: StoryMeetInvite): void {
+  const state = loadStoryMeetChatInviteState();
+  state.pendingAccept = invite;
+  saveStoryMeetChatInviteState(state);
+}
+
+export function consumePendingStoryMeetAccept(): StoryMeetInvite | null {
+  const state = loadStoryMeetChatInviteState();
+  const pending = state.pendingAccept || null;
+  if (pending) {
+    state.pendingAccept = null;
+    saveStoryMeetChatInviteState(state);
+  }
+  return pending;
+}
+
+/** 婉拒后角色回一句（走角色独立 API，失败由调用方静默）。 */
+export async function generateStoryMeetDeclineReply(args: {
+  apiConfig: APIConfig;
+  char: CharacterProfile;
+  user: UserProfile;
+  invite: Pick<StoryMeetInvite, 'place' | 'timeText' | 'message'>;
+}): Promise<string> {
+  const { apiConfig, char, user, invite } = args;
+  const messages = await ContextBuilder.buildCharacterRequest(
+    {
+      char,
+      user,
+      scene: 'chat.private',
+      instructions: `你刚在私聊里邀请用户线下见面（地点：${invite.place}，时间：${invite.timeText}，你说：「${invite.message}」），用户婉拒了。`,
+    },
+    [{ role: 'user', content: '（我婉拒了这次见面邀请）请按你的性格回一句话，口语自然，不要纠缠，不要长篇大论。只输出这句话本身。' }],
+  );
+  const reply = await callStoryMeetLlm(apiConfig, char, messages as ApiMessage[], '剧情见面婉拒回复');
+  return reply.slice(0, 200);
+}
