@@ -163,6 +163,15 @@ import {
     validateInstallableArtifact,
 } from '../features/collaboration/makers';
 import { resolveWorldbookCategoryMeta, upsertMountedWorldbooks } from '../utils/worldbook';
+import {
+    generateStoryMeetInvite,
+    generateStoryMeetDeclineReply,
+    queuePendingStoryMeetAccept,
+    shouldProactiveStoryMeetInvite,
+    markProactiveStoryMeetInvite,
+    storyMeetId,
+    type StoryMeetInvite,
+} from '../utils/storyMeet';
 
 const CollaborationWindow = React.lazy(() => import('../features/collaboration/CollaborationWindow'));
 
@@ -1808,6 +1817,98 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
         await reloadMessages(visibleCountRef.current);
     }, [char, reloadMessages]);
 
+    // ===== 兔子机 · 剧情见面邀请卡进私聊 =====
+    const storyMeetInviteBusyRef = useRef(false);
+    const storyMeetProactiveCheckedRef = useRef<Set<string>>(new Set());
+
+    /** 生成一张邀请卡并作为角色消息发进私聊。无 API 静默不发（返回 false）。 */
+    const sendStoryMeetInviteCard = useCallback(async (source: 'hint' | 'proactive'): Promise<boolean> => {
+        if (!char || storyMeetInviteBusyRef.current) return false;
+        storyMeetInviteBusyRef.current = true;
+        try {
+            const invite = await generateStoryMeetInvite({ apiConfig, char, user: userProfile });
+            const card: StoryMeetInvite = {
+                ...invite,
+                id: storyMeetId(),
+                charId: char.id,
+                createdAt: Date.now(),
+                status: 'pending',
+            };
+            await DB.saveMessage({
+                charId: char.id,
+                role: 'assistant',
+                type: 'story_meet_invite_card',
+                content: `[见面邀请] ${invite.place} · ${invite.timeText}：${invite.message}`,
+                metadata: {
+                    storyMeetInviteId: card.id,
+                    storyMeetStatus: 'pending',
+                    place: invite.place,
+                    timeText: invite.timeText,
+                    inviteMessage: invite.message,
+                    source: source === 'proactive' ? 'story_meet_proactive' : 'story_meet_hint',
+                },
+            });
+            if (source === 'proactive') markProactiveStoryMeetInvite(char.id);
+            await reloadMessages(visibleCountRef.current);
+            return true;
+        } catch {
+            // 无 API / 生成失败静默不发，不打扰聊天
+            return false;
+        } finally {
+            storyMeetInviteBusyRef.current = false;
+        }
+    }, [char, apiConfig, userProfile, reloadMessages]);
+
+    /** 用户「暗示想见面」：触发角色发邀请卡。 */
+    const handleStoryMeetHint = useCallback(async () => {
+        setShowPanel('none');
+        addToast('暗示已发出，看看 ta 会不会约你…', 'info');
+        const sent = await sendStoryMeetInviteCard('hint');
+        if (!sent) addToast('ta 好像没接住这个暗示（检查 API 配置后再试）', 'info');
+    }, [sendStoryMeetInviteCard, addToast]);
+
+    /** 接受 → 排队开局并打开剧情见面；婉拒 → 卡片变已婉拒，角色回一句（失败静默）。 */
+    const handleResolveStoryMeetInvite = useCallback(async (msg: Message, action: 'accepted' | 'declined') => {
+        if (!char) return;
+        if (msg.metadata?.storyMeetStatus && msg.metadata.storyMeetStatus !== 'pending') return;
+        await DB.updateMessageMetadata(msg.id, (prev) => ({ ...(prev || {}), storyMeetStatus: action, resolvedAt: Date.now() }));
+        const invite: StoryMeetInvite = {
+            id: String(msg.metadata?.storyMeetInviteId || storyMeetId()),
+            charId: char.id,
+            place: String(msg.metadata?.place || '咖啡馆'),
+            timeText: String(msg.metadata?.timeText || '现在'),
+            message: String(msg.metadata?.inviteMessage || ''),
+            createdAt: msg.timestamp,
+            status: action,
+        };
+        if (action === 'accepted') {
+            queuePendingStoryMeetAccept(invite);
+            await reloadMessages(visibleCountRef.current);
+            openApp(AppID.Date);
+            return;
+        }
+        await reloadMessages(visibleCountRef.current);
+        try {
+            const reply = await generateStoryMeetDeclineReply({ apiConfig, char, user: userProfile, invite });
+            if (reply) {
+                await DB.saveMessage({ charId: char.id, role: 'assistant', type: 'text', content: reply, metadata: { source: 'story_meet_declined' } });
+                await reloadMessages(visibleCountRef.current);
+            }
+        } catch { /* 婉拒回复失败静默 */ }
+    }, [char, apiConfig, userProfile, reloadMessages, openApp]);
+
+    // 角色主动邀请：打开某角色私聊时检查一次，按亲密度小概率附带邀请卡；
+    // 同一角色一天最多一张（mark 在真正发出后），开关在剧情见面 App 内，默认开。
+    useEffect(() => {
+        if (!char || homePhone) return;
+        if (storyMeetProactiveCheckedRef.current.has(char.id)) return;
+        storyMeetProactiveCheckedRef.current.add(char.id);
+        if (!shouldProactiveStoryMeetInvite(char.id)) return;
+        const timer = setTimeout(() => { void sendStoryMeetInviteCard('proactive'); }, 2500);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [char?.id]);
+
     // 用户点「生活记录」代记卡选择确认 / 否决：
     // 否决 → 记录标记 rejected（不再计入注入摘要）+ 回滚银行流水（expense）+
     // 给代记角色挂一条一次性反馈，下一轮 system prompt 会告诉角色它弄错了。
@@ -1988,6 +2089,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
             case 'category-options': setSelectedCategory(payload); setModalType('category-options'); break;
             case 'delete-category-req': setSelectedCategory(payload); setModalType('delete-category'); break;
             case 'meetup': if (char) { setShowPanel('none'); openDateWithChar(char.id); } break;
+            case 'story-meet-hint': void handleStoryMeetHint(); break;
             case 'active-msg-2': setShowActiveMsg2Modal(true); break;
             case 'away-message': setShowAwayMessageModal(true); break;
             case 'emotion': setModalType('schedule'); break; // 情绪已并入日程，打开同一 modal
@@ -4138,6 +4240,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
                             onMcdSendCart={handleMcdSendCart}
                             onMcdCandidate={handleMcdCandidate}
                             onResolveTransfer={handleResolveTransfer}
+                            onResolveStoryMeetInvite={handleResolveStoryMeetInvite}
                             onResolveLifeRecord={handleResolveLifeRecord}
                             onOpenCollaborationFile={handleOpenCollaborationFile}
                             thinkingChainOptions={thinkingChainOptions}

@@ -682,6 +682,50 @@ const LifeRecordCard: React.FC<{
     );
 };
 
+
+// 兔子机 · 剧情见面邀请卡（私聊）：角色发卡，用户接受进剧情见面 / 婉拒。
+const StoryMeetInviteCard: React.FC<{
+    m: Message;
+    charName: string;
+    charAvatar: string;
+    commonLayout: (content: React.ReactNode) => JSX.Element;
+    selectionMode: boolean;
+    onResolveStoryMeetInvite?: (m: Message, action: 'accepted' | 'declined') => void;
+}> = ({ m, charName, charAvatar, commonLayout, selectionMode, onResolveStoryMeetInvite }) => {
+    const meta = m.metadata || {};
+    const status: 'pending' | 'accepted' | 'declined' = meta.storyMeetStatus || 'pending';
+    const place = String(meta.place || '某个地方');
+    const timeText = String(meta.timeText || '找个你方便的时间');
+    const message = String(meta.inviteMessage || m.content || '');
+    const resolved = status !== 'pending';
+    return commonLayout(
+        <div className={`w-64 rounded-3xl p-4 shadow-sm border ${resolved ? 'bg-slate-50 border-slate-200 text-slate-500' : 'bg-gradient-to-br from-rose-100 to-amber-50 border-rose-200 text-slate-800'}`}>
+            <div className="flex items-center gap-2.5">
+                {charAvatar ? <img src={charAvatar} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
+                <div className="min-w-0">
+                    <div className="text-xs font-bold text-rose-500">💌 见面邀请</div>
+                    <div className="text-sm font-semibold truncate">{charName}</div>
+                </div>
+                {resolved && <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/80">{status === 'accepted' ? '已接受' : '已婉拒'}</span>}
+            </div>
+            {message && <p className="mt-2.5 text-[14px] leading-relaxed">「{message}」</p>}
+            <p className="mt-2 text-xs opacity-80">📍 {place}　🕐 {timeText}</p>
+            {!resolved && onResolveStoryMeetInvite && (
+                <div className="mt-3 flex gap-2">
+                    <button
+                        className="flex-1 py-2 rounded-full bg-rose-500 text-white text-sm font-bold active:scale-95 transition-transform"
+                        onClick={(e) => { e.stopPropagation(); if (!selectionMode) onResolveStoryMeetInvite(m, 'accepted'); }}
+                    >接受见面</button>
+                    <button
+                        className="px-4 py-2 rounded-full bg-white/80 text-slate-500 text-sm active:scale-95 transition-transform"
+                        onClick={(e) => { e.stopPropagation(); if (!selectionMode) onResolveStoryMeetInvite(m, 'declined'); }}
+                    >婉拒</button>
+                </div>
+            )}
+        </div>
+    );
+};
+
 const TransferCard: React.FC<{
     initiallyOpen?: boolean;
     m: Message;
@@ -690,6 +734,8 @@ const TransferCard: React.FC<{
     commonLayout: (content: React.ReactNode) => JSX.Element;
     selectionMode: boolean;
     onResolveTransfer?: (m: Message, action: 'accepted' | 'returned') => void;
+    /** 用户点私聊里的剧情见面邀请卡 → 接受 / 婉拒 */
+    onResolveStoryMeetInvite?: (m: Message, action: 'accepted' | 'declined') => void;
 }> = ({ m, isUser, charName, commonLayout, selectionMode, onResolveTransfer, initiallyOpen=false }) => {
     const [open, setOpen] = useState(initiallyOpen);
     const meta = m.metadata || {};
@@ -1281,6 +1327,7 @@ const MessageItem = React.memo(({
     onLuckinSendCart,
     onLuckinCandidate,
     onResolveTransfer,
+    onResolveStoryMeetInvite,
     onResolveLifeRecord,
     onOpenCollaborationFile,
     thinkingChainOptions,
@@ -3169,6 +3216,10 @@ const MessageItem = React.memo(({
 
     }
 
+    if (m.type === 'story_meet_invite_card') {
+        return <StoryMeetInviteCard m={m} charName={charName} charAvatar={charAvatar} commonLayout={commonLayout} selectionMode={selectionMode} onResolveStoryMeetInvite={onResolveStoryMeetInvite} />;
+    }
+
     if (m.type === 'transfer') {
         return <TransferCard m={m} isUser={isUser} charName={charName} commonLayout={commonLayout} selectionMode={selectionMode} onResolveTransfer={onResolveTransfer} initiallyOpen={previewTransferOpen} />;
     }
@@ -3690,6 +3741,7 @@ const MessageItem = React.memo(({
            prev.msg.metadata?.reviewStatus === next.msg.metadata?.reviewStatus &&
            prev.msg.metadata?.status === next.msg.metadata?.status &&
            prev.msg.metadata?.receipt === next.msg.metadata?.receipt &&
+           prev.msg.metadata?.storyMeetStatus === next.msg.metadata?.storyMeetStatus &&
            prev.msg.metadata?.thinkingChain === next.msg.metadata?.thinkingChain &&
            prev.msg.metadata?.thinkingChainTranslation?.source === next.msg.metadata?.thinkingChainTranslation?.source &&
            prev.msg.metadata?.thinkingChainTranslation?.text === next.msg.metadata?.thinkingChainTranslation?.text &&
