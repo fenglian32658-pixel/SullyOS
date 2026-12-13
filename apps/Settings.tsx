@@ -2488,19 +2488,19 @@ const Settings: React.FC = () => {
         
         {/* 兔子机：聊天简洁模式 */}
         {!entry && <SettingsSection title="聊天" icon={<div className="p-2 bg-emerald-100 rounded-xl text-emerald-600"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm3.75 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm3.75 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.227C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z" /></svg></div>}>
-            <div className="flex items-center justify-between gap-3">
-                <div>
-                    <div className="text-sm font-bold text-slate-700">简洁模式</div>
-                    <p className="text-xs text-slate-500 leading-relaxed mt-1">开启后私聊和群聊像真人发微信：短句一到三句，不复述、不总结、不重复，少心理和环境描写。剧情见面和小说的长文本不受影响。默认关闭。</p>
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-3.5">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">简洁模式<span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${conciseChatMode ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-200/70 text-slate-400'}`}>{conciseChatMode ? '已开启' : '已关闭'}</span></div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">开启后私聊和群聊像真人发微信：短句一到三句，不复述、不总结、不重复，少心理和环境描写。剧情见面和小说的长文本不受影响。默认关闭。</p>
                 </div>
-                <AwarenessSwitch aria-label="简洁模式" checked={conciseChatMode} onChange={e => { setConciseChatMode(e.target.checked); setConciseChatModeEnabled(e.target.checked); }} />
+                <div className="shrink-0 pt-0.5"><AwarenessSwitch aria-label="简洁模式" checked={conciseChatMode} onChange={e => { setConciseChatMode(e.target.checked); setConciseChatModeEnabled(e.target.checked); }} /></div>
             </div>
-            <div className="flex items-center justify-between gap-3 mt-4">
-                <div>
-                    <div className="text-sm font-bold text-slate-700">亲密度影响语气</div>
-                    <p className="text-xs text-slate-500 leading-relaxed mt-1">开启后角色语气随亲密度自然变化（陌生有分寸、亲密有偏爱，冷淡角色是对你例外），主动找你的频率也随亲密度增减。默认开启。</p>
+            <div className="mt-3 flex items-start justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-3.5">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">亲密度影响语气<span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${affectionTone ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-200/70 text-slate-400'}`}>{affectionTone ? '已开启' : '已关闭'}</span></div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">开启后角色语气随亲密度自然变化（陌生有分寸、亲密有偏爱，冷淡角色是对你例外），主动找你的频率也随亲密度增减。默认开启。</p>
                 </div>
-                <AwarenessSwitch aria-label="亲密度影响语气" checked={affectionTone} onChange={e => { setAffectionTone(e.target.checked); setAffectionToneEnabled(e.target.checked); }} />
+                <div className="shrink-0 pt-0.5"><AwarenessSwitch aria-label="亲密度影响语气" checked={affectionTone} onChange={e => { setAffectionTone(e.target.checked); setAffectionToneEnabled(e.target.checked); }} /></div>
             </div>
         </SettingsSection>}
 

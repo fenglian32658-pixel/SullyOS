@@ -298,7 +298,7 @@ const NovelApp: React.FC = () => {
     // 4. Character Library View
     if (view === 'library') {
         return (
-            <div className="h-full w-full bg-slate-50 flex flex-col font-sans">
+            <div className="h-full w-full bg-slate-50 flex flex-col font-sans animate-fade-in">
                 <div className="bg-white/80 backdrop-blur-md border-b border-slate-200 shrink-0 sticky top-0 z-20" style={{ paddingTop: 'var(--chrome-top)' }}>
                     <div className="flex items-center px-6 py-3">
                     <div className="flex justify-between items-center w-full">
@@ -360,42 +360,56 @@ const NovelApp: React.FC = () => {
     // 1. Shelf View
     if (view === 'shelf') {
         return (
-            <div className="h-full w-full bg-slate-50 flex flex-col font-sans relative">
+            <div className="h-full w-full bg-slate-50 flex flex-col font-sans relative animate-fade-in">
                 <ConfirmDialog isOpen={!!confirmDialog} title={confirmDialog?.title || ''} message={confirmDialog?.message || ''} variant={confirmDialog?.variant} confirmText={confirmDialog?.confirmText || (confirmDialog?.onConfirm ? '确认' : 'OK')} onConfirm={confirmDialog?.onConfirm || (() => setConfirmDialog(null))} onCancel={() => setConfirmDialog(null)} />
-                <div className="bg-white/80 backdrop-blur-md z-20 shrink-0 border-b border-slate-100" style={{ paddingTop: 'var(--chrome-top)' }}>
-                    <div className="flex items-center justify-between px-6 py-3">
-                    <button onClick={closeApp} className="p-3 -ml-3 rounded-full hover:bg-slate-100 active:scale-95 transition-all"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-slate-600"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg></button>
-                    <span className="font-black text-2xl text-slate-800 tracking-tight">小说书架</span>
+                <div className="bg-white/70 backdrop-blur-md z-20 shrink-0 border-b border-slate-100" style={{ paddingTop: 'var(--chrome-top)' }}>
+                    <div className="mx-auto w-full max-w-2xl flex items-center justify-between px-4 sm:px-5 py-3">
+                    <button onClick={closeApp} aria-label="返回桌面" className="p-2.5 -ml-2.5 rounded-full hover:bg-black/5 active:scale-90 transition-transform"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-slate-600"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg></button>
+                    <span className="font-black text-[22px] text-slate-800 tracking-tight">小说书架</span>
                     <div className="flex gap-2">
-                        <button onClick={() => { setView('author'); trackEvent('打开作者专区'); }} className="h-10 px-3 bg-rose-50 text-rose-500 border border-rose-100 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-rose-100 text-xs font-bold">作者专区</button>
+                        <button onClick={() => { setView('author'); trackEvent('打开作者专区'); }} className="h-10 px-3.5 bg-rose-50 text-rose-500 border border-rose-100 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-rose-100 text-xs font-bold">作者专区</button>
                         <button onClick={() => { setView('library'); trackEvent('打开角色库'); }} className="w-10 h-10 bg-white text-slate-600 border border-slate-200 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-slate-50"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg></button>
                         <button onClick={() => { setView('create'); resetTempState(); trackEvent('打开新建书稿页'); }} className="w-10 h-10 bg-slate-900 text-white rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform hover:bg-black"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg></button>
                     </div>
                     </div>
                 </div>
-                <div className="p-6 grid grid-cols-2 gap-5 overflow-y-auto pb-24">
+                <div className="flex-1 overflow-y-auto no-scrollbar"><div className="mx-auto w-full max-w-2xl px-4 sm:px-5 pt-5 pb-24 grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-5">
                     {novels.map(book => {
                         const style = getTheme(book.coverStyle);
                         const wordCount = book.segments.reduce((acc, seg) => acc + (seg.type === 'story' ? seg.content.length : 0), 0);
                         const coverSrc = book.coverImage || fallbackCoverDataUrl(book);
                         const bgStyle = { backgroundImage: `url("${coverSrc}")`, backgroundSize: 'cover', backgroundPosition: 'center' };
                         return (
-                            <div key={book.id} onClick={() => { setActiveBook(book); setView('read'); trackEvent('打开小说阅读器'); }} className="group relative aspect-auto min-h-[14rem] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-100 cursor-pointer flex flex-col">
-                                <div className={`h-28 shrink-0 ${style.bg} relative p-4 flex flex-col justify-end`} style={bgStyle}>
-                                    {book.coverImage && <><div className="absolute inset-0 bg-black/30"></div>
-                                    <div className="relative z-10"><h3 className="font-bold text-lg leading-tight line-clamp-2 text-white drop-shadow-md">{book.title}</h3>{book.subtitle && <p className="text-[10px] font-bold opacity-80 uppercase tracking-wide truncate text-white">{book.subtitle}</p>}</div></>}
+                            <div key={book.id} onClick={() => { setActiveBook(book); setView('read'); trackEvent('打开小说阅读器'); }} className="group relative bg-white rounded-[1.25rem] shadow-[0_10px_30px_-12px_rgba(80,70,120,0.22)] hover:shadow-[0_18px_38px_-14px_rgba(80,70,120,0.35)] hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-300 overflow-hidden border border-slate-100 cursor-pointer flex flex-col">
+                                <div className={`relative w-full aspect-[3/4] shrink-0 ${style.bg}`} style={bgStyle}>
+                                    {/* 书脊高光 + 底部渐隐，让封面像一本书 */}
+                                    <div className="absolute inset-y-0 left-0 w-[7px] bg-gradient-to-r from-black/25 via-white/25 to-transparent pointer-events-none" aria-hidden="true" />
+                                    <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/25 to-transparent pointer-events-none" aria-hidden="true" />
+                                    {book.subtitle && <span className="absolute bottom-2 left-3 right-3 text-[10px] font-bold tracking-wide truncate text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">{book.subtitle}</span>}
                                 </div>
-                                <div className="p-4 flex-1 flex flex-col justify-between">
-                                    <p className="text-xs text-slate-500 line-clamp-3 leading-relaxed mb-3">{book.summary || '暂无简介...'}</p>
-                                    <div className="flex items-center justify-between pt-3 border-t border-slate-50"><div className="flex -space-x-2">{characters.filter(c => book.collaboratorIds.includes(c.id)).map(c => (<TokenImg key={c.id} value={c.avatar} className="w-6 h-6 rounded-full border-2 border-white object-cover" />))}</div><span className="text-[10px] text-slate-400 font-mono bg-slate-50 px-2 py-0.5 rounded-full">{(wordCount/1000).toFixed(1)}k 字</span></div>
+                                <div className="p-3.5 flex-1 flex flex-col">
+                                    <h3 className="text-[15px] font-bold leading-snug text-slate-800 line-clamp-1">{book.title}</h3>
+                                    <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed mt-1 min-h-[2rem]">{book.summary || '暂无简介...'}</p>
+                                    <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-slate-50">
+                                        {characters.some(c => book.collaboratorIds.includes(c.id))
+                                            ? <div className="flex -space-x-2">{characters.filter(c => book.collaboratorIds.includes(c.id)).map(c => (<TokenImg key={c.id} value={c.avatar} className="w-6 h-6 rounded-full ring-2 ring-white object-cover" />))}</div>
+                                            : <span className="text-[10px] font-bold text-slate-300">独自创作</span>}
+                                        <span className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full tabular-nums shrink-0">{(wordCount/1000).toFixed(1)}k 字</span>
+                                    </div>
                                 </div>
-                                <button onClick={(e) => { e.stopPropagation(); void handleShelfCover(book); }} disabled={generatingCover} className="absolute top-2 left-2 text-[10px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 backdrop-blur rounded-full px-2 py-1 disabled:opacity-50">{generatingCover ? '生成中…' : '换封面'}</button>
-                                <button onClick={(e) => { e.stopPropagation(); handleDeleteBook(book.id); }} className="absolute top-2 right-2 text-slate-400/50 hover:text-red-500 p-2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/20 backdrop-blur rounded-full">×</button>
+                                <button onClick={(e) => { e.stopPropagation(); void handleShelfCover(book); }} disabled={generatingCover} className="absolute top-2 left-2.5 flex items-center gap-1 text-[10px] font-bold text-slate-600 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-white/85 backdrop-blur-md rounded-full px-2.5 py-1 shadow-sm active:scale-95 disabled:opacity-60">{generatingCover && <span className="w-3 h-3 rounded-full border-2 border-slate-300 border-t-rose-500 animate-spin" />}{generatingCover ? '生成中…' : '换封面'}</button>
+                                <button onClick={(e) => { e.stopPropagation(); handleDeleteBook(book.id); }} aria-label={`删除《${book.title}》`} className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center text-base leading-none text-slate-500 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-white/85 backdrop-blur-md rounded-full shadow-sm active:scale-90">×</button>
                             </div>
                         );
                     })}
-                    {novels.length === 0 && <div className="col-span-2 flex flex-col items-center justify-center h-64 text-slate-300 gap-3"><PenNib size={48} className="opacity-50" /><span className="text-sm font-sans">点击右上角，开始创作</span></div>}
-                </div>
+                    {novels.length === 0 && (
+                        <div className="col-span-full flex flex-col items-center justify-center text-center py-16 px-6 rounded-[1.75rem] border border-dashed border-slate-200 bg-white/50">
+                            <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-400 flex items-center justify-center mb-4"><PenNib size={30} /></div>
+                            <div className="text-sm font-bold text-slate-500 mb-1">书架还空着</div>
+                            <div className="text-xs text-slate-400 leading-relaxed">点右上角的 ＋，开一本新书<br />或者给个想法，让 AI 帮你起书名和大纲</div>
+                        </div>
+                    )}
+                </div></div>
             </div>
         );
     }
@@ -403,7 +417,7 @@ const NovelApp: React.FC = () => {
     // 2. Create / Settings View
     if (view === 'create' || view === 'settings') {
         return (
-            <div className="h-full w-full bg-slate-50 flex flex-col font-sans relative">
+            <div className="h-full w-full bg-slate-50 flex flex-col font-sans relative animate-fade-in">
                 <ConfirmDialog isOpen={!!confirmDialog} title={confirmDialog?.title || ''} message={confirmDialog?.message || ''} variant={confirmDialog?.variant} confirmText={confirmDialog?.confirmText || (confirmDialog?.onConfirm ? '确认' : 'OK')} onConfirm={confirmDialog?.onConfirm || (() => setConfirmDialog(null))} onCancel={() => setConfirmDialog(null)} />
                 <div className="bg-white border-b border-slate-200 shrink-0 sticky top-0 z-20" style={{ paddingTop: 'var(--chrome-top)' }}>
                     <div className="h-16 flex items-center justify-between px-4">

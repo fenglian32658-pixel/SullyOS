@@ -699,29 +699,41 @@ const StoryMeetInviteCard: React.FC<{
     const message = String(meta.inviteMessage || m.content || '');
     const resolved = status !== 'pending';
     return commonLayout(
-        <div className={`w-64 rounded-3xl p-4 shadow-sm border ${resolved ? 'bg-slate-50 border-slate-200 text-slate-500' : 'bg-gradient-to-br from-rose-100 to-amber-50 border-rose-200 text-slate-800'}`}>
-            <div className="flex items-center gap-2.5">
-                {charAvatar ? <img src={charAvatar} alt="" className="w-9 h-9 rounded-full object-cover" /> : null}
-                <div className="min-w-0">
-                    <div className="text-xs font-bold text-rose-500">💌 见面邀请</div>
-                    <div className="text-sm font-semibold truncate">{charName}</div>
+        <div className={`sully-chat-card-face w-64 max-w-[72vw] overflow-hidden rounded-2xl border shadow-sm ${resolved ? 'border-slate-200/80 bg-gradient-to-br from-slate-50 to-slate-100 text-slate-500' : 'border-white/70 bg-gradient-to-br from-rose-100 to-amber-50 text-slate-800'}`}>
+            <div className="px-3.5 pb-2.5 pt-3">
+                <div className="flex items-center gap-2.5">
+                    {charAvatar ? (
+                        <img src={charAvatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover shadow-sm ring-2 ring-white/80" />
+                    ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/80 text-base shadow-sm" style={{ boxShadow: '0 0 0 2px rgba(253,164,175,0.33)' }}>💌</div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                        <div className={`text-xs font-bold ${resolved ? 'text-slate-400' : 'text-rose-500'}`}>💌 见面邀请</div>
+                        <div className="mt-0.5 truncate text-sm font-semibold leading-snug text-slate-700">{charName}</div>
+                    </div>
+                    {resolved && <span className="ml-auto shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-500 shadow-sm">{status === 'accepted' ? '已接受' : '已婉拒'}</span>}
                 </div>
-                {resolved && <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/80">{status === 'accepted' ? '已接受' : '已婉拒'}</span>}
+                {message && <p className="mt-2.5 whitespace-pre-wrap break-words text-[13px] leading-[1.7] text-slate-700">「{message}」</p>}
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <span className="rounded-xl bg-white/60 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">📍 {place}</span>
+                    <span className="rounded-xl bg-white/60 px-2.5 py-1.5 text-[11px] font-medium text-slate-600">🕐 {timeText}</span>
+                </div>
+                {!resolved && onResolveStoryMeetInvite && (
+                    <div className="mt-3 flex gap-2">
+                        <button
+                            className="flex-1 rounded-xl bg-rose-500 py-2 text-xs font-bold text-white shadow-md shadow-rose-500/20 transition-transform active:scale-95"
+                            onClick={(e) => { e.stopPropagation(); if (!selectionMode) onResolveStoryMeetInvite(m, 'accepted'); }}
+                        >接受见面</button>
+                        <button
+                            className="rounded-xl bg-white/70 px-4 py-2 text-xs font-bold text-slate-500 shadow-sm transition-transform active:scale-95"
+                            onClick={(e) => { e.stopPropagation(); if (!selectionMode) onResolveStoryMeetInvite(m, 'declined'); }}
+                        >婉拒</button>
+                    </div>
+                )}
             </div>
-            {message && <p className="mt-2.5 text-[14px] leading-relaxed">「{message}」</p>}
-            <p className="mt-2 text-xs opacity-80">📍 {place}　🕐 {timeText}</p>
-            {!resolved && onResolveStoryMeetInvite && (
-                <div className="mt-3 flex gap-2">
-                    <button
-                        className="flex-1 py-2 rounded-full bg-rose-500 text-white text-sm font-bold active:scale-95 transition-transform"
-                        onClick={(e) => { e.stopPropagation(); if (!selectionMode) onResolveStoryMeetInvite(m, 'accepted'); }}
-                    >接受见面</button>
-                    <button
-                        className="px-4 py-2 rounded-full bg-white/80 text-slate-500 text-sm active:scale-95 transition-transform"
-                        onClick={(e) => { e.stopPropagation(); if (!selectionMode) onResolveStoryMeetInvite(m, 'declined'); }}
-                    >婉拒</button>
-                </div>
-            )}
+            <div className="border-t border-white/60 bg-white/40 px-3.5 py-1.5 text-[9px] text-slate-400">
+                💌 剧情见面
+            </div>
         </div>
     );
 };

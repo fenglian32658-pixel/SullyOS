@@ -24,6 +24,14 @@ interface NovelReaderProps {
   onWrite: (direction: string) => void;
 }
 
+function fmtCommentTime(ts: number): string {
+  const d = new Date(ts);
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return `今天 ${hm}`;
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+}
+
 const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile, apiConfig, addToast, onBack, onWrite }) => {
   const chapters = useMemo(() => deriveNovelChapters(book.segments), [book.segments]);
   const [chapterIndex, setChapterIndex] = useState(() => Math.min(loadNovelProgress(book.id), Math.max(chapters.length - 1, 0)));
@@ -120,79 +128,117 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
   };
 
   const bg = night ? 'bg-[#14161c] text-slate-300' : 'bg-[#f7f3ea] text-slate-800';
-  const card = night ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200/70';
+  const card = night
+    ? 'bg-white/5 border-white/10 shadow-[0_10px_30px_-14px_rgba(0,0,0,0.6)]'
+    : 'bg-white border-slate-100 shadow-[0_10px_30px_-12px_rgba(80,70,120,0.18)]';
+  const inputBg = night ? 'bg-white/10 placeholder:text-slate-500' : 'bg-slate-100/80 placeholder:text-slate-400';
+  const muted = night ? 'text-slate-500' : 'text-slate-400';
 
   return (
-    <div className={`h-full w-full flex flex-col font-sans ${bg}`}>
-      <div className={`shrink-0 border-b ${night ? 'border-white/10' : 'border-slate-200/70'}`} style={{ paddingTop: 'var(--chrome-top)' }}>
-        <div className="flex items-center gap-2 px-4 py-3">
-          <button onClick={onBack} className="p-2 -ml-2 rounded-full active:scale-90 transition-transform">‹</button>
-          <img src={book.coverImage || fallbackCoverDataUrl(book)} alt="" className="w-9 h-12 rounded-md object-cover shadow shrink-0" />
+    <div className={`h-full w-full flex flex-col font-sans animate-fade-in ${bg}`}>
+      <div className={`shrink-0 border-b backdrop-blur-md z-10 ${night ? 'border-white/10 bg-[#14161c]/80' : 'border-slate-200/60 bg-[#f7f3ea]/85'}`} style={{ paddingTop: 'var(--chrome-top)' }}>
+        <div className="mx-auto w-full max-w-[42rem] flex items-center gap-2 px-4 py-2.5">
+          <button onClick={onBack} aria-label="返回书架" className={`p-2 -ml-2 rounded-full active:scale-90 transition-transform ${night ? 'hover:bg-white/10' : 'hover:bg-black/5'}`}>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+          </button>
+          <img src={book.coverImage || fallbackCoverDataUrl(book)} alt="" className="w-8 aspect-[3/4] rounded-[0.4rem] object-cover shadow-[0_4px_12px_-4px_rgba(80,70,120,0.45)] shrink-0" />
           <div className="flex-1 min-w-0">
-            <div className="font-bold truncate">{book.title}</div>
-            <div className="text-[11px] opacity-60">{chapter ? chapter.title : '暂无章节'} · 共 {chapters.length} 章</div>
+            <div className="text-[15px] font-bold leading-tight truncate">{book.title}</div>
+            <div className={`text-[11px] leading-tight mt-0.5 truncate ${muted}`}>{chapter ? chapter.title : '暂无章节'} · 共 {chapters.length} 章</div>
           </div>
-          <button onClick={() => setFontSize(s => Math.max(14, s - 1))} className="px-2 py-1 text-sm font-bold">A-</button>
-          <button onClick={() => setFontSize(s => Math.min(24, s + 1))} className="px-2 py-1 text-base font-bold">A+</button>
-          <button onClick={() => setNight(n => !n)} className="px-2 py-1 text-sm">{night ? '日间' : '夜间'}</button>
+          <div className={`flex items-center shrink-0 rounded-full border p-0.5 ${night ? 'border-white/10 bg-white/5' : 'border-slate-200/80 bg-white/70'}`}>
+            <button onClick={() => setFontSize(s => Math.max(14, s - 1))} aria-label="减小字号" className="px-2 py-1 text-[13px] font-bold rounded-full active:scale-90 transition-transform">A-</button>
+            <button onClick={() => setFontSize(s => Math.min(24, s + 1))} aria-label="增大字号" className="px-2 py-1 text-[15px] font-bold rounded-full active:scale-90 transition-transform">A+</button>
+            <button onClick={() => setNight(n => !n)} className={`px-2.5 py-1 text-xs font-bold rounded-full active:scale-95 transition-transform ${night ? 'bg-white/10' : 'bg-slate-100'}`}>{night ? '日间' : '夜间'}</button>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-6 pb-10">
+      <div className="flex-1 overflow-y-auto no-scrollbar"><div className="mx-auto w-full max-w-[42rem] px-5 sm:px-8 pt-7 pb-12">
         {!chapter ? (
-          <div className="text-center opacity-60 py-20 text-sm">还没有章节，去写作页写第一章吧</div>
+          <div className={`text-center py-16 px-6 rounded-[1.75rem] border border-dashed ${night ? 'border-white/15 text-slate-500' : 'border-slate-300/70 text-slate-400'}`}>
+            <div className="text-sm font-bold mb-1">还没有章节</div>
+            <div className="text-xs">去写作页写第一章吧</div>
+          </div>
         ) : (
           <>
-            <h2 className="text-xl font-black mb-5 font-serif">{chapter.title}</h2>
+            <div className="mb-7">
+              <div className={`text-[11px] font-bold tracking-[0.2em] mb-2 ${muted}`}>第 {chapterIndex + 1} / {chapters.length} 章 · {chapter.text.length} 字</div>
+              <h2 className="text-[22px] font-black leading-snug font-serif">{chapter.title}</h2>
+              <div className="flex items-center gap-2 mt-4" aria-hidden="true">
+                <span className={`h-px flex-1 ${night ? 'bg-white/10' : 'bg-slate-300/50'}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${night ? 'bg-white/25' : 'bg-slate-300'}`} />
+                <span className={`h-px flex-1 ${night ? 'bg-white/10' : 'bg-slate-300/50'}`} />
+              </div>
+            </div>
             {chapter.text.split(/\n{2,}/).filter(Boolean).map((para, i) => (
-              <p key={i} className="mb-4 font-serif" style={{ fontSize, lineHeight: 1.9, textIndent: '2em' }}>{para}</p>
+              <p key={i} className="font-serif text-justify" style={{ fontSize, lineHeight: 1.95, letterSpacing: '0.02em', textIndent: '2em', marginBottom: '1.1em' }}>{para}</p>
             ))}
-            <div className="flex gap-3 my-8">
-              <button disabled={chapterIndex <= 0} onClick={() => setChapterIndex(i => i - 1)} className={`flex-1 py-3 rounded-2xl border font-bold text-sm disabled:opacity-40 ${card}`}>上一章</button>
-              <button disabled={chapterIndex >= chapters.length - 1} onClick={() => setChapterIndex(i => i + 1)} className={`flex-1 py-3 rounded-2xl border font-bold text-sm disabled:opacity-40 ${card}`}>下一章</button>
+            <div className="flex items-center gap-3 my-9">
+              <button disabled={chapterIndex <= 0} onClick={() => setChapterIndex(i => i - 1)} className={`flex-1 py-3.5 rounded-[1.25rem] border font-bold text-sm disabled:opacity-35 active:scale-[0.98] transition-transform ${card}`}>‹ 上一章</button>
+              <span className={`text-[11px] font-bold tabular-nums shrink-0 ${muted}`}>{chapterIndex + 1} / {chapters.length}</span>
+              <button disabled={chapterIndex >= chapters.length - 1} onClick={() => setChapterIndex(i => i + 1)} className={`flex-1 py-3.5 rounded-[1.25rem] border font-bold text-sm disabled:opacity-35 active:scale-[0.98] transition-transform ${card}`}>下一章 ›</button>
             </div>
 
-            <div className={`rounded-3xl border p-4 mb-6 ${card}`}>
-              <div className="font-black mb-1">续写下一章</div>
-              <p className="text-xs opacity-60 mb-3">给个方向，或者自己写一段开头，AI 接着续</p>
-              <textarea value={direction} onChange={e => setDirection(e.target.value)} placeholder="比如：下一章让他们吵一架，甜一点 / 或者直接写一段开头…" className={`w-full h-20 rounded-xl p-3 text-sm resize-none outline-none ${night ? 'bg-white/10' : 'bg-slate-100'}`} />
-              <button onClick={() => onWrite(direction.trim())} className="w-full mt-3 py-3 rounded-2xl bg-rose-500 text-white font-bold text-sm active:scale-95 transition-transform">去续写</button>
+            <div className={`rounded-[1.75rem] border p-5 mb-8 ${card}`}>
+              <div className="text-[15px] font-black tracking-wide mb-1">续写下一章</div>
+              <p className={`text-xs leading-relaxed mb-3 ${muted}`}>给个方向，或者自己写一段开头，AI 接着续</p>
+              <textarea value={direction} onChange={e => setDirection(e.target.value)} placeholder="比如：下一章让他们吵一架，甜一点 / 或者直接写一段开头…" className={`w-full h-20 rounded-2xl p-3.5 text-sm leading-relaxed resize-none outline-none focus:ring-2 focus:ring-rose-300/60 transition-shadow ${inputBg}`} />
+              <button onClick={() => onWrite(direction.trim())} className="w-full mt-3 py-3.5 rounded-[1.25rem] bg-rose-500 text-white font-bold text-sm shadow-[0_8px_20px_-8px_rgba(244,63,94,0.7)] active:scale-[0.98] transition-transform">去续写</button>
             </div>
 
-            <div className="font-black text-lg mb-1">评论区</div>
-            <div className="text-xs opacity-60 mb-4">{chapterComments.length} 条评论</div>
+            <div className="flex items-baseline gap-2 mb-4">
+              <span className="text-lg font-black tracking-wide">评论区</span>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${night ? 'bg-white/10 text-slate-400' : 'bg-slate-900/5 text-slate-500'}`}>{chapterComments.length} 条</span>
+            </div>
             <div className="flex gap-2 mb-5">
-              <button onClick={askCharacters} disabled={!!busy} className="flex-1 py-2.5 rounded-2xl bg-slate-900 text-white text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">让角色来评论</button>
-              <button onClick={askPassersby} disabled={!!busy} className={`flex-1 py-2.5 rounded-2xl border text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform ${card}`}>路人读者评论</button>
-              <button onClick={askTips} disabled={!!busy} className="flex-1 py-2.5 rounded-2xl bg-amber-400 text-white text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">求打赏 🪙</button>
+              <button onClick={askCharacters} disabled={!!busy} className="flex-1 py-3 rounded-[1.25rem] bg-slate-900 text-white text-[13px] font-bold shadow-[0_8px_20px_-10px_rgba(15,23,42,0.8)] disabled:opacity-40 active:scale-[0.97] transition-transform">让角色来评论</button>
+              <button onClick={askPassersby} disabled={!!busy} className={`flex-1 py-3 rounded-[1.25rem] border text-[13px] font-bold disabled:opacity-40 active:scale-[0.97] transition-transform ${card}`}>路人读者评论</button>
+              <button onClick={askTips} disabled={!!busy} className="flex-1 py-3 rounded-[1.25rem] bg-amber-400 text-white text-[13px] font-bold shadow-[0_8px_20px_-8px_rgba(245,158,11,0.8)] disabled:opacity-40 active:scale-[0.97] transition-transform">求打赏 🪙</button>
             </div>
-            {busy && <div className="text-sm opacity-70 mb-4">{busy}</div>}
-            <div className="space-y-4">
-              {chapterComments.map(c => {
+            {busy && (
+              <div className={`flex items-center gap-2.5 text-[13px] font-bold mb-4 px-4 py-3 rounded-[1.25rem] border ${card}`} role="status">
+                <span className={`w-4 h-4 shrink-0 rounded-full border-2 animate-spin ${night ? 'border-white/20 border-t-rose-400' : 'border-slate-200 border-t-rose-500'}`} />
+                {busy}
+              </div>
+            )}
+            <div className="space-y-3">
+              {chapterComments.map((c, floor) => {
                 const char = characters.find(x => x.id === c.authorId);
                 const parent = c.replyToId ? comments.find(x => x.id === c.replyToId) : undefined;
                 return (
-                  <div key={c.id} className={`rounded-3xl border p-4 ${card}`}>
-                    <div className="flex items-center gap-2 mb-2">
-                      {char ? <TokenImg value={char.avatar} className="w-8 h-8 rounded-full object-cover" /> : <div className="w-8 h-8 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-xs font-black">{c.authorName[0]}</div>}
-                      <span className="font-bold text-sm">{c.authorName}</span>
-                      {c.authorKind === 'character' && <span className="text-[10px] bg-rose-100 text-rose-500 px-1.5 py-0.5 rounded-full font-bold">角色</span>}
-                      {c.tip && <span className="text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
-                      <span className="ml-auto text-[11px] opacity-50">♥ {c.likes}</span>
+                  <div key={c.id} className={`rounded-[1.5rem] border p-4 animate-fade-in ${card}`}>
+                    <div className="flex items-center gap-2.5 mb-2.5">
+                      {char ? <TokenImg value={char.avatar} className={`w-9 h-9 rounded-full object-cover shrink-0 ring-2 ${night ? 'ring-white/10' : 'ring-slate-50'}`} /> : <div className="w-9 h-9 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-[13px] font-black shrink-0">{c.authorName[0]}</div>}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-sm truncate">{c.authorName}</span>
+                          {c.authorKind === 'character' && <span className="text-[10px] bg-rose-100 text-rose-500 px-1.5 py-0.5 rounded-full font-bold shrink-0">角色</span>}
+                          {c.tip && <span className="text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold shrink-0">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
+                        </div>
+                        <div className={`text-[11px] mt-0.5 tabular-nums ${muted}`}>#{floor + 1} 楼 · {fmtCommentTime(c.createdAt)}</div>
+                      </div>
+                      <span className={`text-[11px] font-bold tabular-nums shrink-0 ${muted}`}>♥ {c.likes}</span>
                     </div>
-                    {parent && <div className="text-xs opacity-60 mb-1">回复 {parent.authorName}：「{parent.content.slice(0, 40)}」</div>}
-                    <p className="text-sm leading-relaxed">{c.content}</p>
-                    <div className="flex gap-2 mt-3">
-                      <input value={replyDraft[c.id] || ''} onChange={e => setReplyDraft(prev => ({ ...prev, [c.id]: e.target.value }))} placeholder={`回复 ${c.authorName}…`} className={`flex-1 rounded-xl px-3 py-2 text-sm outline-none ${night ? 'bg-white/10' : 'bg-slate-100'}`} />
-                      <button onClick={() => reply(c)} disabled={!!busy} className="px-4 rounded-xl bg-rose-500 text-white text-sm font-bold disabled:opacity-50">回复</button>
+                    {parent && <div className={`text-xs leading-relaxed mb-2.5 rounded-xl px-3 py-2 border-l-2 ${night ? 'bg-white/5 border-rose-400/50 text-slate-400' : 'bg-slate-50 border-rose-200 text-slate-500'}`}>回复 <span className="font-bold">{parent.authorName}</span>：「{parent.content.slice(0, 40)}」</div>}
+                    <p className="text-sm leading-[1.75]">{c.content}</p>
+                    <div className="flex gap-2 mt-3.5">
+                      <input value={replyDraft[c.id] || ''} onChange={e => setReplyDraft(prev => ({ ...prev, [c.id]: e.target.value }))} placeholder={`回复 ${c.authorName}…`} className={`flex-1 min-w-0 rounded-full px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-rose-300/60 transition-shadow ${inputBg}`} />
+                      <button onClick={() => reply(c)} disabled={!!busy || !(replyDraft[c.id] || '').trim()} className="px-5 rounded-full bg-rose-500 text-white text-sm font-bold shrink-0 disabled:opacity-40 active:scale-95 transition-transform">回复</button>
                     </div>
                   </div>
                 );
               })}
-              {chapterComments.length === 0 && <div className="text-center opacity-50 text-sm py-8">还没人评论，点上面让角色来看看</div>}
+              {chapterComments.length === 0 && (
+                <div className={`text-center py-12 px-6 rounded-[1.5rem] border border-dashed ${night ? 'border-white/15 text-slate-500' : 'border-slate-300/70 text-slate-400'}`}>
+                  <div className="text-sm font-bold mb-1">还没人评论</div>
+                  <div className="text-xs">点上面让角色来看看这一章</div>
+                </div>
+              )}
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   );
