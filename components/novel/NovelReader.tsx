@@ -12,6 +12,7 @@ import {
   generateCharacterTip, generatePasserbyTip, CURRENCY_NAME,
 } from '../../utils/tuziWallet';
 import { fallbackCoverDataUrl } from '../../utils/novelCover';
+import { queueChatLinkEvent } from '../../utils/chatLinkEvents';
 
 interface NovelReaderProps {
   book: NovelBook;
@@ -85,7 +86,10 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
         addAffection(w, char.id, 1);
         saveWallet(w);
         total += tip.amount;
-        pushComments([{ id: novelId('cmt'), bookId: book.id, chapterIndex, authorKind: 'character', authorId: char.id, authorName: char.name, content: tip.message, createdAt: Date.now(), likes: Math.floor(Math.random() * 80), tip: { amount: tip.amount, item: tip.item } }]);
+        const tipCommentId = novelId('cmt');
+        pushComments([{ id: tipCommentId, bookId: book.id, chapterIndex, authorKind: 'character', authorId: char.id, authorName: char.name, content: tip.message, createdAt: Date.now(), likes: Math.floor(Math.random() * 80), tip: { amount: tip.amount, item: tip.item } }]);
+        // 活人感联动：打赏后下次私聊偶尔提一句
+        queueChatLinkEvent({ id: `link-${tipCommentId}`, charId: char.id, kind: 'tip', detail: `看了《${book.title}》${chapter.title}，打赏了 ${tip.amount} 兔子币（${tip.item}），留言：「${tip.message.slice(0, 60)}」`, chance: 0.5 });
       }
       if (Math.random() < 0.6) {
         const tip = generatePasserbyTip();

@@ -8,6 +8,7 @@ import { resolveDialogueApi } from './characterApi';
 import { safeResponseJson, extractContent, formatApiErrorPayload } from './safeApi';
 import { deriveNovelChapters, novelId, type NovelComment } from './novelComments';
 import { maybeOfflineTip, maybeProactiveGift } from './tuziWallet';
+import { queueChatLinkEvent } from './chatLinkEvents';
 
 export interface NovelCheckin {
   id: string;
@@ -195,8 +196,11 @@ export async function runAuthorCatchUp(args: {
         purpose: '小说作者专区打卡',
       });
       if (message) {
-        store.checkins.push({ id: novelId('chk'), charId: char.id, charName: char.name, date: today, message, createdAt: now });
+        const checkinId = novelId('chk');
+        store.checkins.push({ id: checkinId, charId: char.id, charName: char.name, date: today, message, createdAt: now });
         checkinsAdded += 1;
+        // 活人感联动：打卡后偶尔在私聊提一句（小概率，防刷）
+        queueChatLinkEvent({ id: `link-${checkinId}`, charId: char.id, kind: 'checkin', detail: `今天去作者专区打卡了，留言：「${message.slice(0, 60)}」，作品有${bookTitles}`, createdAt: now, chance: 0.3 });
         saveAuthorStore(store);
       }
     }
@@ -229,13 +233,20 @@ export async function runAuthorCatchUp(args: {
           if (content) {
             // 离线评论小概率附带打赏，收入进兔子币账户
             const tip = maybeOfflineTip({ char, book, createdAt: ts });
+            const commentId = novelId('cmt');
             newComments.push({
-              id: novelId('cmt'), bookId: book.id, chapterIndex,
+              id: commentId, bookId: book.id, chapterIndex,
               authorKind: 'character', authorId: char.id, authorName: char.name,
               content, createdAt: ts, likes: Math.floor(Math.random() * 50),
               ...(tip ? { tip: { amount: tip.amount, item: tip.item } } : {}),
             });
             offlineAdded += 1;
+            // 活人感联动：打赏了优先提打赏，没打赏偶尔提评论，同一条只提一次
+            if (tip) {
+              queueChatLinkEvent({ id: `link-${commentId}`, charId: char.id, kind: 'tip', detail: `看了《${book.title}》${chapter.title}，在评论区打赏了 ${tip.amount} 兔子币（${tip.item}），留言：「${content.slice(0, 60)}」`, createdAt: ts, chance: 0.6 });
+            } else {
+              queueChatLinkEvent({ id: `link-${commentId}`, charId: char.id, kind: 'offline_comment', detail: `在《${book.title}》${chapter.title}评论区留言：「${content.slice(0, 60)}」，作者好几个小时没上线`, createdAt: ts, chance: 0.3 });
+            }
           }
         } else {
           const content = await generateForChar({
@@ -245,8 +256,10 @@ export async function runAuthorCatchUp(args: {
             purpose: '小说作者专区离线留言',
           });
           if (content) {
-            store.guestbook.push({ id: novelId('gb'), charId: char.id, charName: char.name, content, createdAt: ts });
+            const guestbookId = novelId('gb');
+            store.guestbook.push({ id: guestbookId, charId: char.id, charName: char.name, content, createdAt: ts });
             offlineAdded += 1;
+            queueChatLinkEvent({ id: `link-${guestbookId}`, charId: char.id, kind: 'offline_comment', detail: `在作者专区留言墙留言：「${content.slice(0, 60)}」，作者好几个小时没上线`, createdAt: ts, chance: 0.3 });
             saveAuthorStore(store);
             // 角色小概率主动送礼，订单记在商店，记忆待打开商店时补写
             const giftOrder = maybeProactiveGift({ char, createdAt: ts });
@@ -256,6 +269,7 @@ export async function runAuthorCatchUp(args: {
                 content: `给你买了${giftOrder.items.map(i => `${i.emoji}${i.name}`).join('、')}，去商店记录里看。${giftOrder.reaction || ''}`,
                 createdAt: ts,
               });
+              queueChatLinkEvent({ id: `link-${giftOrder.id}`, charId: char.id, kind: 'proactive_gift', detail: `主动给对方买了${giftOrder.items.map(i => `${i.emoji}${i.name}`).join('、')}送过去`, createdAt: ts, chance: 0.7 });
               saveAuthorStore(store);
             }
           }

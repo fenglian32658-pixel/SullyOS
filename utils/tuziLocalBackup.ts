@@ -8,6 +8,7 @@ export const TUZI_LOCAL_KEYS = [
   'tuzi:concise-chat-mode:v1',
   'tuzi:concise-chat-mode-char:v1',
   'tuzi:novel-progress:v1',
+  'tuzi:chat-link:v1',
 ] as const;
 
 export interface TuziLocalBackup {

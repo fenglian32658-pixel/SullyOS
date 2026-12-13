@@ -29,6 +29,7 @@ const GiftVisual: React.FC<{ giftId: string; emoji: string; size?: 'lg' | 'sm' }
   );
 };
 import { novelId } from '../utils/novelComments';
+import { queueChatLinkEvent, isChatLinkEnabled, setChatLinkEnabled } from '../utils/chatLinkEvents';
 
 type Tab = 'shop' | 'cart' | 'account' | 'records';
 
@@ -48,6 +49,7 @@ const ShopApp: React.FC = () => {
   const [lastReaction, setLastReaction] = useState<{ charName: string; message: string; delta: number; refund: number } | null>(null);
   const [askCharId, setAskCharId] = useState<string>('');
   const [category, setCategory] = useState<GiftCategoryId | 'all'>('all');
+  const [chatLinkOn, setChatLinkOn] = useState<boolean>(() => isChatLinkEnabled());
 
   const persist = (store: WalletStore) => { saveWallet(store); setWallet({ ...store }); };
 
@@ -160,6 +162,8 @@ const ShopApp: React.FC = () => {
       appendMemory(char.id,
         `对方送了我${giftTarget.emoji}${giftTarget.name}（${giftTarget.price}兔子币）${birthdayDays !== null && birthdayDays <= 3 ? `，这是${birthdayDays === 0 ? '我生日当天' : '提前给我'}的生日礼物，对方记得我的生日` : ''}${giftNote.trim() ? `，附言「${giftNote.trim()}」` : ''}。我的反应：${reaction.message}`,
         'gift');
+      // 活人感联动：商店里已显示反应，私聊里延迟偶尔再致谢/吐槽一句，不重复刷屏
+      queueChatLinkEvent({ id: `link-${order.id}`, charId: char.id, kind: 'gift_received', detail: `对方送了我${giftTarget.emoji}${giftTarget.name}（${giftTarget.price}兔子币）${giftNote.trim() ? `，附言「${giftNote.trim().slice(0, 40)}」` : ''}，我的反应是：${reaction.message.slice(0, 80)}`, chance: 0.7 });
       setLastReaction({ charName: char.name, message: reaction.message, delta: reaction.affectionDelta, refund: reaction.refundAmount });
       setGiftTarget(null); setGiftNote('');
       trackEvent('商店送礼物');
@@ -202,8 +206,9 @@ const ShopApp: React.FC = () => {
       const bought = decision.decision === 'refuse' ? [] : cartItems.filter(i => decision.giftIds.includes(i.giftId));
       const boughtTotal = bought.reduce((a, i) => a + i.price * i.qty, 0);
       const nextAffection = addAffection(store, char.id, decision.affectionDelta);
+      const cartOrderId = novelId('ord');
       store.orders.unshift({
-        id: novelId('ord'), items: bought.length ? bought : cartItems, total: boughtTotal || cartSum,
+        id: cartOrderId, items: bought.length ? bought : cartItems, total: boughtTotal || cartSum,
         payer: 'character', recipient: 'user', charId: char.id, charName: char.name,
         status: decision.decision === 'refuse' ? 'refused' : decision.decision === 'buy_some' ? 'partial' : 'paid',
         reaction: decision.message, affectionDelta: decision.affectionDelta, createdAt: Date.now(),
@@ -218,6 +223,7 @@ const ShopApp: React.FC = () => {
         appendMemory(char.id, `对方让我帮买购物车（${cartSum}兔子币），我拒绝了：「${decision.message}」`, 'gift');
       }
       persist(store);
+      queueChatLinkEvent({ id: `link-${cartOrderId}`, charId: char.id, kind: 'cart_buy', detail: bought.length ? `对方把购物车发给我，我给买了${bought.map(i => `${i.emoji}${i.name}`).join('、')}（花了我 ${boughtTotal} 兔子币），我说：「${decision.message.slice(0, 80)}」` : `对方让我帮买购物车（${cartSum}兔子币），我拒绝了：「${decision.message.slice(0, 80)}」`, chance: 0.7 });
       setLastReaction({ charName: char.name, message: decision.message, delta: decision.affectionDelta, refund: 0 });
       trackEvent('购物车叫他买');
       addToast(bought.length
@@ -419,6 +425,16 @@ const ShopApp: React.FC = () => {
                 </div>
               </section>
             )}
+            <section className="bg-white rounded-3xl border border-rose-100/70 shadow-sm p-4 flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <h3 className="font-black text-slate-800">💬 私聊活人感联动</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">角色打赏、打卡、送礼或帮你买东西后，下次私聊里会偶尔提一句。每角色每天最多 2 条。</p>
+              </div>
+              <button onClick={() => { const next = !chatLinkOn; setChatLinkEnabled(next); setChatLinkOn(next); addToast(next ? '私聊联动已开启' : '私聊联动已关闭', 'info'); }}
+                className={`shrink-0 px-4 py-2 rounded-full text-sm font-black active:scale-95 transition-transform ${chatLinkOn ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                {chatLinkOn ? '已开启' : '已关闭'}
+              </button>
+            </section>
             <section>
               <h3 className="font-black text-slate-800 mb-2">收支明细</h3>
               <div className="space-y-2">

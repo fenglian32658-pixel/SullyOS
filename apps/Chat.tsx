@@ -172,6 +172,7 @@ import {
     storyMeetId,
     type StoryMeetInvite,
 } from '../utils/storyMeet';
+import { peekChatLinkEvents, completeChatLinkEvents, failChatLinkEvents, generateChatLinkMessage } from '../utils/chatLinkEvents';
 
 const CollaborationWindow = React.lazy(() => import('../features/collaboration/CollaborationWindow'));
 
@@ -1905,6 +1906,36 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
         storyMeetProactiveCheckedRef.current.add(char.id);
         if (!shouldProactiveStoryMeetInvite(char.id)) return;
         const timer = setTimeout(() => { void sendStoryMeetInviteCard('proactive'); }, 2500);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [char?.id]);
+
+    // ===== 兔子机 · 活人感联动：打赏/打卡/送礼后角色私聊提一句 =====
+    // 打开某角色私聊时检查一次（每角色每会话一次，延迟几秒不抢首屏），
+    // 待提事件合并成一条消息；无 API 静默跳过不消费，失败记 attempts 防重试刷屏。
+    const chatLinkCheckedRef = useRef<Set<string>>(new Set());
+    useEffect(() => {
+        if (!char || homePhone) return;
+        if (chatLinkCheckedRef.current.has(char.id)) return;
+        chatLinkCheckedRef.current.add(char.id);
+        const events = peekChatLinkEvents(char.id);
+        if (!events.length) return;
+        const timer = setTimeout(() => {
+            void (async () => {
+                try {
+                    const text = await generateChatLinkMessage({ apiConfig, char, user: userProfile, events });
+                    if (!text) return; // 无 API 配置：静默跳过，事件留待以后
+                    await DB.saveMessage({
+                        charId: char.id, role: 'assistant', type: 'text', content: text,
+                        metadata: { source: 'chat_link', chatLinkEventIds: events.map(e => e.id), chatLinkKinds: events.map(e => e.kind) },
+                    });
+                    completeChatLinkEvents(events.map(e => e.id), char.id);
+                    await reloadMessages(visibleCountRef.current);
+                } catch {
+                    failChatLinkEvents(events.map(e => e.id));
+                }
+            })();
+        }, 3500);
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [char?.id]);
