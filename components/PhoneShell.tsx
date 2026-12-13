@@ -41,7 +41,7 @@ const GroupChat = lazyApp(() => import('../apps/GroupChat'));
 const ThemeMaker = lazyApp(() => import('./chat/LegacyBubbleMakerEntry'));
 const Appearance = lazyApp(() => import('../apps/Appearance'));
 const Gallery = lazyApp(() => import('../apps/Gallery'));
-const DateApp = lazyApp(() => import('../apps/DateApp'));
+const DateApp = lazyApp(() => import('../apps/StoryMeetApp')); // 兔子机：AppID.Date 改为新剧情见面，旧 DateApp 代码保留
 const UserApp = lazyApp(() => import('../apps/UserApp'));
 const JournalApp = lazyApp(() => import('../apps/JournalApp'));
 const ScheduleApp = lazyApp(() => import('../apps/ScheduleApp'));
