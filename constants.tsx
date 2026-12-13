@@ -97,6 +97,7 @@ export const INSTALLED_APPS: AppConfig[] = [
   // { id: AppID.Handbook, name: '手账', icon: 'Handbook', color: 'fuchsia' }, // Hidden temporarily, pending update
   { id: AppID.Worldbook, name: '世界书', icon: 'Worldbook', color: 'indigo' },
   { id: AppID.Gallery, name: '相册', icon: 'Gallery', color: 'orange' },
+  { id: AppID.Novel, name: '小说', icon: 'Novel', color: 'rose' }, // 兔子机：笔友会恢复并改名小说
   // iOS 包不带小红书，两个 App 不进桌面（docs/ios-package.md）；openApp 里另有一道闸。
   ...(packageHas('xiaohongshu') ? [
   ] : []),
