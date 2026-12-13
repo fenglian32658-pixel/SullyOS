@@ -29,6 +29,7 @@ interface NovelWriterProps {
     setTargetCharId: (id: string) => void;
     targetCharId: string | null;
     onOpenSettings: () => void;
+    initialDirection?: string;
 }
 
 // Extracted Component: PersonaPanel
@@ -125,14 +126,14 @@ const PersonaPanel: React.FC<PersonaPanelProps> = ({
 const NovelWriter: React.FC<NovelWriterProps> = ({ 
     activeBook, updateNovel, characters, userProfile, 
     apiConfig, onBack, updateCharacter, collaborators,
-    targetCharId, setTargetCharId, onOpenSettings
+    targetCharId, setTargetCharId, onOpenSettings, initialDirection
 }) => {
     const { addToast, characterGroups } = useOS();
     const activeTheme = useMemo(() => NOVEL_THEMES.find(t => t.id === activeBook.coverStyle) || NOVEL_THEMES[0], [activeBook.coverStyle]);
     
     // State
     const [genOptions, setGenOptions] = useState<GenerationOptions>({ write: true, comment: false, analyze: false });
-    const [inputText, setInputText] = useState('');
+    const [inputText, setInputText] = useState(initialDirection || '');
     const [isTyping, setIsTyping] = useState(false);
     const [segments, setSegments] = useState<NovelSegment[]>(activeBook.segments);
     const [lastTokenUsage, setLastTokenUsage] = useState<number | null>(null);
@@ -444,7 +445,7 @@ ${chapterText.substring(0, 200000)}
         for (const cId of activeBook.collaboratorIds) {
             const char = characters.find(c => c.id === cId);
             if (char) {
-                const memory = { id: `mem-${Date.now()}-${Math.random()}`, date: currentDate, summary: `与${collabNames}一起为《${activeBook.title}》创作了第${chapterNum}章，已完成归档。`, mood: 'creative' };
+                const memory = { id: `mem-${Date.now()}-${Math.random()}`, date: currentDate, summary: `与${collabNames}一起创作小说《${activeBook.title}》第${chapterNum}章并归档。剧情：${summaryContent.slice(0, 300)}`, mood: 'creative' };
                 updateCharacter(char.id, { memories: [...(char.memories || []), memory] });
             }
         }
