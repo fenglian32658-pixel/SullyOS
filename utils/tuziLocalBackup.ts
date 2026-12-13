@@ -6,6 +6,7 @@ export const TUZI_LOCAL_KEYS = [
   'tuzi:novel-author:v1',
   'tuzi:wallet:v1',
   'tuzi:concise-chat-mode:v1',
+  'tuzi:concise-chat-mode-char:v1',
   'tuzi:novel-progress:v1',
 ] as const;
 
