@@ -582,7 +582,7 @@ export interface ActiveMsg2CharacterConfig {
    * 两条主动消息之间至少隔几分钟（只管角色自己排的）。0 = 不额外限制。
    */
   minSendGapMinutes?: number;
-  /** 每天最多主动发几次（用户手动排的也算，即时对话的回复不算）。0 / 没设 = 不限。 */
+  /** 每天最多主动发几次（用户手动排的也算，即时对话的回复不算）。没设 = 默认 3 次，显式设 0 = 不限。 */
   dailySendCap?: number;
   /** 每天/每周重复的消息，用户连续几次没回就先停（回话后恢复）。0 = 不停。 */
   recurringStopAfter?: number;
@@ -3256,6 +3256,7 @@ export interface CharacterProfile {
   activeMsg2Config?: ActiveMsg2CharacterConfig;
   /**
    * 离开后消息：对方多久没说话，角色就来找对方（见 docs/away-message.md）。
+   * 兔子机默认开启（没设置 = 开，离开 3 小时，安静时段 23:00–08:00 不补发），显式 enabled:false 才关。
    * 开着主动消息 2.0 的角色走云端推送，其余在下次打开页面时本地补上。
    */
   awayMessage?: { enabled: boolean; delayMinutes?: number };

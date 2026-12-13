@@ -90,6 +90,7 @@ import MemoryContextSelfCheck from '../components/chat/MemoryContextSelfCheck';
 import ActiveMsg2SettingsModal from '../components/chat/ActiveMsg2SettingsModal';
 import AwayMessageSettingsModal from '../components/chat/AwayMessageSettingsModal';
 import { cancelCloudAwayTasks } from '../utils/awayMessage';
+import { isAwayMessageEnabled } from '../utils/awayMessageCore';
 import ThinkingChainSettingsModal from '../components/chat/ThinkingChainSettingsModal';
 import ScheduleChangeNotice from '../components/chat/ScheduleChangeNotice';
 import { useChatAI } from '../hooks/useChatAI';
@@ -4455,7 +4456,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
 
                 <ChatInputArea
                     compactHome={!!homePhone}
-                    awayMessageOn={!!char?.awayMessage?.enabled}
+                    awayMessageOn={char ? isAwayMessageEnabled(char) : false}
                     input={input} setInput={handleInputChange}
                     isTyping={isTyping || instantChatPending} selectionMode={selectionMode}
                     showPanel={showPanel} setShowPanel={setShowPanel}
@@ -4952,7 +4953,7 @@ const Chat: React.FC<{homePhone?:HomePhoneChatProps}> = ({homePhone}) => {
                         const prev = char.awayMessage;
                         updateCharacter(char.id, { awayMessage: next });
                         // 关掉或改了等待时长：云端那条按旧设置排的作废，对方下次开口时按新设置重建。
-                        if (prev?.enabled && (!next.enabled || prev.delayMinutes !== next.delayMinutes)) {
+                        if (isAwayMessageEnabled(char) && (!next.enabled || prev?.delayMinutes !== next.delayMinutes)) {
                             void cancelCloudAwayTasks(char, updateCharacter);
                         }
                     }}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Modal from '../os/Modal';
 import { CharacterProfile } from '../../types';
-import { AWAY_DELAY_OPTIONS, resolveAwayDelayMinutes } from '../../utils/awayMessageCore';
+import { AWAY_DELAY_OPTIONS, isAwayMessageEnabled, resolveAwayDelayMinutes } from '../../utils/awayMessageCore';
 import { isAwayCloudRoute } from '../../utils/awayMessage';
 
 interface AwayMessageSettingsModalProps {
@@ -14,13 +14,13 @@ interface AwayMessageSettingsModalProps {
 const formatDelay = (minutes: number) => minutes < 60 ? `${minutes} 分钟` : `${minutes / 60} 小时`;
 
 const AwayMessageSettingsModal: React.FC<AwayMessageSettingsModalProps> = ({ isOpen, onClose, char, onSave }) => {
-    const [enabled, setEnabled] = useState(!!char.awayMessage?.enabled);
+    const [enabled, setEnabled] = useState(isAwayMessageEnabled(char));
     const [delay, setDelay] = useState(resolveAwayDelayMinutes(char));
     const [cloud, setCloud] = useState<boolean | null>(null);
 
     useEffect(() => {
         if (!isOpen) return;
-        setEnabled(!!char.awayMessage?.enabled);
+        setEnabled(isAwayMessageEnabled(char));
         setDelay(resolveAwayDelayMinutes(char));
         let cancelled = false;
         void isAwayCloudRoute(char).then(v => { if (!cancelled) setCloud(v); });
@@ -45,7 +45,7 @@ const AwayMessageSettingsModal: React.FC<AwayMessageSettingsModalProps> = ({ isO
         }>
             <div className="space-y-5">
                 <p className="text-xs text-slate-400 leading-relaxed">
-                    你超过设定的时间没说话，{char.name} 就会来找你。一次离开只找一次，你开口后重新计时。
+                    你超过设定的时间没说话，{char.name} 就会来找你。一次离开只找一次，你开口后重新计时。兔子机默认开启（离开 3 小时），夜里 23 点到早上 8 点不打扰；不想被找就在这里关掉。
                 </p>
 
                 <div className="flex items-center justify-between">

@@ -3,6 +3,7 @@ import { ApiInput, ApiTextarea, ApiSecretInput } from '../components/settings/Ap
 import AwarenessSwitch from '../components/settings/AwarenessSwitch';
 import { isConciseChatModeEnabled, setConciseChatModeEnabled } from '../utils/conciseChatMode';
 import { isAffectionToneEnabled, setAffectionToneEnabled } from '../utils/affectionTone';
+import { isNovelTipEnabled, setNovelTipEnabled } from '../utils/novelTipToggle';
 import { listUserSpaces } from '../utils/userSpaces';
 import { errorDetails } from '../utils/errorSelfCheck';
 import { BackupMissingAssetsNotice } from '../components/BackupMissingAssetsNotice';
@@ -727,6 +728,7 @@ const Settings: React.FC = () => {
   const [confirmAppearanceReset, setConfirmAppearanceReset] = useState(false);
   const [conciseChatMode, setConciseChatMode] = useState(() => isConciseChatModeEnabled());
   const [affectionTone, setAffectionTone] = useState(() => isAffectionToneEnabled());
+  const [novelTip, setNovelTip] = useState(() => isNovelTipEnabled());
   const [resettingAppearance, setResettingAppearance] = useState(false);
   const handleAppearanceEmergencyReset = async () => {
     setResettingAppearance(true);
@@ -2501,6 +2503,17 @@ const Settings: React.FC = () => {
                     <p className="mt-1 text-xs leading-relaxed text-slate-500">开启后角色语气随亲密度自然变化（陌生有分寸、亲密有偏爱，冷淡角色是对你例外），主动找你的频率也随亲密度增减。默认开启。</p>
                 </div>
                 <div className="shrink-0 pt-0.5"><AwarenessSwitch aria-label="亲密度影响语气" checked={affectionTone} onChange={e => { setAffectionTone(e.target.checked); setAffectionToneEnabled(e.target.checked); }} /></div>
+            </div>
+            <div className="mt-3 flex items-start justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 px-3.5 py-3.5">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-700">小说打赏<span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${novelTip ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-200/70 text-slate-400'}`}>{novelTip ? '已开启' : '已关闭'}</span></div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">默认关闭。关着时小说评论区没有「求打赏」，离线评论也不会附带打赏，作者专区和商店不显示打赏收入。商店、购物车、送礼和钱包照常可用，已有打赏收入保留不删。</p>
+                </div>
+                <div className="shrink-0 pt-0.5"><AwarenessSwitch aria-label="小说打赏" checked={novelTip} onChange={e => { setNovelTip(e.target.checked); setNovelTipEnabled(e.target.checked); }} /></div>
+            </div>
+            <div className="mt-3 rounded-2xl border border-violet-100 bg-violet-50 px-3.5 py-3.5">
+                <div className="text-sm font-bold text-slate-700">主动消息（已默认设置好）</div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">每个角色默认开启「离开后消息」：你 3 小时没说话，角色会来找你；夜里 23 点到早上 8 点不打扰。没配云端时，你下次打开兔子机就会补上他不在时发的消息（走你已填的聊天 API，不用另外填）。想让 App 关着也能收到推送，再去下面「主动消息 2.0」按引导一键部署你自己的 Cloudflare Worker 并允许通知；云端默认每角色每天最多主动 3 次、至少隔 1 小时。某个角色不想被主动找，在他的私聊「＋」→「离开后消息」里单独关。</p>
             </div>
         </SettingsSection>}
 

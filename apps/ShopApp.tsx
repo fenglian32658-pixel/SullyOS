@@ -32,6 +32,7 @@ const GiftVisual: React.FC<{ giftId: string; emoji: string; size?: 'lg' | 'sm' }
 };
 import { novelId } from '../utils/novelComments';
 import { queueChatLinkEvent, isChatLinkEnabled, setChatLinkEnabled } from '../utils/chatLinkEvents';
+import { isNovelTipEnabled } from '../utils/novelTipToggle';
 
 type Tab = 'shop' | 'cart' | 'account' | 'records';
 
@@ -114,7 +115,7 @@ const ShopApp: React.FC = () => {
   const buyForSelf = (gift: GiftItem) => {
     const store = loadWallet();
     if (!applyTx(store, { kind: 'expense', amount: gift.price, label: '买礼物', detail: `${gift.emoji} ${gift.name}（给自己）` })) {
-      addToast(`余额不足，还差 ${gift.price - store.balance} ${CURRENCY_NAME}，去写小说赚打赏吧`, 'error');
+      addToast(`余额不足，还差 ${gift.price - store.balance} ${CURRENCY_NAME}，先挑件便宜点的吧`, 'error');
       return;
     }
     store.orders.unshift({
@@ -420,7 +421,7 @@ const ShopApp: React.FC = () => {
               <div className="relative">
                 <div className="text-[10px] opacity-80 font-black uppercase tracking-widest">兔子币余额（虚拟币，不接真实支付）</div>
                 <div className="text-[2.5rem] leading-tight font-black mt-1 tabular-nums drop-shadow-sm">🪙 {wallet.balance}</div>
-                <div className="grid grid-cols-3 gap-2 mt-3.5">
+                <div className={`grid ${isNovelTipEnabled() ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mt-3.5`}>
                   <span className="bg-white/20 backdrop-blur-sm rounded-2xl px-2.5 py-2 text-center">
                     <span className="block text-[10px] font-bold opacity-80">累计收入</span>
                     <span className="block text-sm font-black tabular-nums mt-0.5">{totals.income}</span>
@@ -429,10 +430,12 @@ const ShopApp: React.FC = () => {
                     <span className="block text-[10px] font-bold opacity-80">累计支出</span>
                     <span className="block text-sm font-black tabular-nums mt-0.5">{totals.expense}</span>
                   </span>
+                  {isNovelTipEnabled() && (
                   <span className="bg-white/20 backdrop-blur-sm rounded-2xl px-2.5 py-2 text-center">
                     <span className="block text-[10px] font-bold opacity-80">小说打赏收入</span>
                     <span className="block text-sm font-black tabular-nums mt-0.5">{totals.tipIncome}</span>
                   </span>
+                  )}
                 </div>
               </div>
             </section>
@@ -451,7 +454,7 @@ const ShopApp: React.FC = () => {
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed mt-3.5">送礼、叫他买、打赏都会影响亲密度；角色觉得礼物太多/太少/不合适时会拒绝或退还。</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed mt-3.5">送礼、叫他买都会影响亲密度；角色觉得礼物太多/太少/不合适时会拒绝或退还。</p>
               </section>
             )}
             {characters.length > 0 && (
@@ -485,7 +488,7 @@ const ShopApp: React.FC = () => {
             <section className="bg-white rounded-3xl border border-rose-100/70 shadow-sm p-4 flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <h3 className="font-black text-slate-800 text-[15px]">💬 私聊活人感联动</h3>
-                <p className="text-[11px] text-slate-400 leading-relaxed mt-1">角色打赏、打卡、送礼或帮你买东西后，下次私聊里会偶尔提一句。每角色每天最多 2 条。</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed mt-1">角色打卡、送礼或帮你买东西后，下次私聊里会偶尔提一句。每角色每天最多 2 条。</p>
               </div>
               <button onClick={() => { const next = !chatLinkOn; setChatLinkEnabled(next); setChatLinkOn(next); addToast(next ? '私聊联动已开启' : '私聊联动已关闭', 'info'); }}
                 className={`shrink-0 flex items-center gap-1.5 pl-2 pr-3.5 py-2 rounded-full text-xs font-black active:scale-95 transition-all ${chatLinkOn ? 'bg-gradient-to-r from-rose-500 to-rose-400 text-white shadow-md shadow-rose-200' : 'bg-slate-100 text-slate-400'}`}>

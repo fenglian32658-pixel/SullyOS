@@ -13,6 +13,7 @@ import {
 } from '../../utils/tuziWallet';
 import { fallbackCoverDataUrl } from '../../utils/novelCover';
 import { queueChatLinkEvent } from '../../utils/chatLinkEvents';
+import { isNovelTipEnabled } from '../../utils/novelTipToggle';
 
 interface NovelReaderProps {
   book: NovelBook;
@@ -77,7 +78,7 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
 
   /** 求打赏：1-2 个角色 + 偶尔路人打赏兔子币，收入进账户，评论区留打赏记录。冷却防刷。 */
   const askTips = async () => {
-    if (!chapter || busy) return;
+    if (!chapter || busy || !isNovelTipEnabled()) return;
     const wallet = loadWallet();
     const last = wallet.tipCooldown[book.id] || 0;
     if (Date.now() - last < 5 * 60 * 1000) { addToast('刚求过打赏，让读者缓一缓（5 分钟冷却）', 'info'); return; }
@@ -194,7 +195,7 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
             <div className="flex gap-2 mb-5">
               <button onClick={askCharacters} disabled={!!busy} className="flex-1 py-3 rounded-[1.25rem] bg-slate-900 text-white text-[13px] font-bold shadow-[0_8px_20px_-10px_rgba(15,23,42,0.8)] disabled:opacity-40 active:scale-[0.97] transition-transform">让角色来评论</button>
               <button onClick={askPassersby} disabled={!!busy} className={`flex-1 py-3 rounded-[1.25rem] border text-[13px] font-bold disabled:opacity-40 active:scale-[0.97] transition-transform ${card}`}>路人读者评论</button>
-              <button onClick={askTips} disabled={!!busy} className="flex-1 py-3 rounded-[1.25rem] bg-amber-400 text-white text-[13px] font-bold shadow-[0_8px_20px_-8px_rgba(245,158,11,0.8)] disabled:opacity-40 active:scale-[0.97] transition-transform">求打赏 🪙</button>
+              {isNovelTipEnabled() && <button onClick={askTips} disabled={!!busy} className="flex-1 py-3 rounded-[1.25rem] bg-amber-400 text-white text-[13px] font-bold shadow-[0_8px_20px_-8px_rgba(245,158,11,0.8)] disabled:opacity-40 active:scale-[0.97] transition-transform">求打赏 🪙</button>}
             </div>
             {busy && (
               <div className={`flex items-center gap-2.5 text-[13px] font-bold mb-4 px-4 py-3 rounded-[1.25rem] border ${card}`} role="status">
@@ -214,7 +215,7 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-sm truncate">{c.authorName}</span>
                           {c.authorKind === 'character' && <span className="text-[10px] bg-rose-100 text-rose-500 px-1.5 py-0.5 rounded-full font-bold shrink-0">角色</span>}
-                          {c.tip && <span className="text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold shrink-0">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
+                          {c.tip && isNovelTipEnabled() && <span className="text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold shrink-0">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
                         </div>
                         <div className={`text-[11px] mt-0.5 tabular-nums ${muted}`}>#{floor + 1} 楼 · {fmtCommentTime(c.createdAt)}</div>
                       </div>

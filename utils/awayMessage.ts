@@ -15,6 +15,8 @@ import {
   decideAwayTaskAction,
   findAwayGapStart,
   getLastAwayAnchorAt,
+  isAwayMessageEnabled,
+  isAwayQuietHour,
   planAwaySlots,
   resolveAwayDelayMinutes,
   splitAwaySegments,
@@ -74,7 +76,7 @@ export const syncCloudAwayTask = async (deps: {
   updateCharacter: UpdateCharacter;
 }): Promise<void> => {
   const { char } = deps;
-  if (!char.awayMessage?.enabled || cloudInFlight.has(char.id)) return;
+  if (!isAwayMessageEnabled(char) || cloudInFlight.has(char.id)) return;
   if ((cloudCooldownUntil.get(char.id) ?? 0) > Date.now()) return;
   if (!await isAwayCloudRoute(char) || !char.activeMsg2Config) return;
 
@@ -147,7 +149,7 @@ export const syncCloudAwayTaskFromRecent = async (
   deps: Omit<Parameters<typeof syncCloudAwayTask>[0], 'lastUserAt'>,
 ): Promise<void> => {
   const { char } = deps;
-  if (!char.awayMessage?.enabled || cloudInFlight.has(char.id)) return;
+  if (!isAwayMessageEnabled(char) || cloudInFlight.has(char.id)) return;
   if ((cloudCooldownUntil.get(char.id) ?? 0) > Date.now()) return;
   if (!await isAwayCloudRoute(char) || !char.activeMsg2Config) return;
   const recent = await DB.getRecentMessagesByCharId(char.id, 50, true);
@@ -196,10 +198,10 @@ const localCooldownUntil = new Map<string, number>();
 
 /** 打开页面 / 切回前台时调用：逐个给该补的角色补上离开期间的消息。 */
 export const runLocalAwayMessages = async (deps: LocalAwayDeps): Promise<void> => {
-  if (localRunning) return;
+  if (localRunning || isAwayQuietHour(Date.now())) return; // 安静时段不补发，早上打开再补
   localRunning = true;
   try {
-    for (const char of deps.getCharacters().filter(c => c.awayMessage?.enabled)) {
+    for (const char of deps.getCharacters().filter(c => isAwayMessageEnabled(c))) {
       if ((localCooldownUntil.get(char.id) ?? 0) > Date.now() || deps.isBusyWith(char.id)) continue;
       try {
         if (await isAwayCloudRoute(char)) continue;

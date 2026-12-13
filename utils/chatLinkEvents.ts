@@ -6,6 +6,7 @@ import { ContextBuilder } from './context';
 import { resolveDialogueApi } from './characterApi';
 import { safeResponseJson, extractContent, formatApiErrorPayload } from './safeApi';
 import { affectionProactiveMultiplier, affectionChatLinkDailyMax } from './affectionTone';
+import { isNovelTipEnabled } from './novelTipToggle';
 
 export const CHAT_LINK_KEY = 'tuzi:chat-link:v1';
 const MAX_PENDING = 50;
@@ -95,6 +96,7 @@ export function queueChatLinkEvent(args: {
   createdAt?: number; chance?: number;
 }): boolean {
   try {
+    if (args.kind === 'tip' && !isNovelTipEnabled()) return false; // 小说打赏默认关
     // 兔子机亲密度缩放：入队概率乘亲密度倍率（0亲密度x0.4 / 50x1.0 / 100x1.6），
     // 亲密度低时克制、高时更主动；chance=1 的用户主动事件不受影响（封顶 1）。
     if (args.chance !== undefined) {
@@ -128,7 +130,7 @@ export function peekChatLinkEvents(charId: string): ChatLinkEvent[] {
   // 每日上限随亲密度：陌生1 / 熟悉·亲近2 / 亲密3（开关关时保持2）
   const quota = affectionChatLinkDailyMax(charId) - sentToday;
   if (quota <= 0) return [];
-  return fresh.filter(e => e.charId === charId).slice(0, quota);
+  return fresh.filter(e => e.charId === charId && (e.kind !== 'tip' || isNovelTipEnabled())).slice(0, quota);
 }
 
 /** 生成成功并已发进私聊：移除事件并记当天条数。 */

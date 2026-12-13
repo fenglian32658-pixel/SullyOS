@@ -5,7 +5,17 @@
 import type { CharacterProfile } from '../types';
 
 export const AWAY_DELAY_OPTIONS = [30, 60, 90, 120, 180, 240, 360] as const;
-export const DEFAULT_AWAY_DELAY_MINUTES = 90;
+export const DEFAULT_AWAY_DELAY_MINUTES = 180; // 兔子机默认：离开 3 小时后角色来找你
+
+/** 兔子机默认开启主动消息（离开后消息）：没设置过的角色默认开，显式关掉才关。 */
+export const isAwayMessageEnabled = (char: Pick<CharacterProfile, 'awayMessage'>): boolean =>
+  char.awayMessage?.enabled !== false;
+
+/** 安静时段 23:00–08:00（本机时间）：本地补发不在这段时间生成，早上打开再补。 */
+export const isAwayQuietHour = (nowMs: number): boolean => {
+  const hour = new Date(nowMs).getHours();
+  return hour >= 23 || hour < 8;
+};
 
 /** 本地版一次最多补几次（每次可以是好几个气泡）。 */
 export const MAX_AWAY_SEGMENTS = 3;

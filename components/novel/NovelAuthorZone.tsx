@@ -9,6 +9,7 @@ import {
 } from '../../utils/novelAuthor';
 import { loadWallet, walletTotals, CURRENCY_NAME } from '../../utils/tuziWallet';
 import { fallbackCoverDataUrl } from '../../utils/novelCover';
+import { isNovelTipEnabled } from '../../utils/novelTipToggle';
 
 // 与原版 App 对齐的卡片语言：白底、大圆角、柔阴影、slate 边框
 const CARD = 'bg-white rounded-[1.5rem] border border-slate-100 shadow-[0_10px_30px_-12px_rgba(80,70,120,0.18)]';
@@ -84,7 +85,7 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
     { label: '章节', value: String(stats.chapters) },
     { label: '评论', value: String(stats.commentCount) },
     { label: '打卡天数', value: String(stats.checkinDays) },
-    { label: '打赏收入', value: `🪙${stats.tipIncome}` },
+    ...(isNovelTipEnabled() ? [{ label: '打赏收入', value: `🪙${stats.tipIncome}` }] : [{ label: '今日打卡', value: String(stats.todayCount) }]),
   ];
 
   return (
@@ -122,9 +123,9 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
               <div className="text-xs opacity-85 font-bold tracking-wide">兔子币余额</div>
               <div className="text-[32px] leading-tight font-black tabular-nums">🪙 {stats.balance}</div>
             </div>
-            <div className="text-right text-xs font-bold leading-relaxed opacity-90 shrink-0">累计打赏收入 {stats.tipIncome} {CURRENCY_NAME}<br />去桌面「商店」买礼物</div>
+            <div className="text-right text-xs font-bold leading-relaxed opacity-90 shrink-0">{isNovelTipEnabled() ? <>累计打赏收入 {stats.tipIncome} {CURRENCY_NAME}<br /></> : null}去桌面「商店」买礼物</div>
           </div>
-          {stats.recentTips.length > 0 && (
+          {isNovelTipEnabled() && stats.recentTips.length > 0 && (
             <div className="relative mt-4 space-y-1.5">
               {stats.recentTips.map(tx => (
                 <div key={tx.id} className="flex justify-between gap-3 text-xs font-bold bg-white/20 backdrop-blur-sm rounded-full px-3.5 py-1.5 tabular-nums">
@@ -254,7 +255,7 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
                   : <div className="w-9 h-9 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-sm font-black shrink-0">{c.authorName[0]}</div>}
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-slate-400 leading-relaxed tabular-nums"><span className="text-[13px] font-bold text-slate-700">{c.authorName}</span> · 《{bookTitle(c.bookId)}》第{c.chapterIndex + 1}章 · {fmtTime(c.createdAt)}</div>
-                  {c.tip && <span className="inline-block text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold mt-1.5">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
+                  {c.tip && isNovelTipEnabled() && <span className="inline-block text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold mt-1.5">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
                   <div className="text-sm text-slate-700 mt-1 leading-[1.7]">{c.content}</div>
                 </div>
               </div>

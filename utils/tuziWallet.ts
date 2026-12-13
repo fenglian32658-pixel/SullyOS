@@ -9,6 +9,7 @@ import { safeResponseJson, extractContent, formatApiErrorPayload } from './safeA
 import { novelId, type NovelChapter } from './novelComments';
 import { affectionTierOf, AFFECTION_TIER_LABEL, claimAffectionTierFeedback } from './affectionTone';
 import { queueChatLinkEvent } from './chatLinkEvents';
+import { isNovelTipEnabled } from './novelTipToggle';
 
 export const CURRENCY_NAME = '兔子币';
 export const INITIAL_BALANCE = 500; // 首次打开钱包的启动金
@@ -345,6 +346,7 @@ export function generatePasserbyTip(): TipResult & { authorName: string } {
 
 /** 离线补评论时小概率附带打赏（同步随机，不耗 API）：成功返回金额并已入账。 */
 export function maybeOfflineTip(args: { char: CharacterProfile; book: NovelBook; createdAt: number }): TipResult | null {
+  if (!isNovelTipEnabled()) return null; // 打赏默认关闭（设置 → 聊天 → 小说打赏）
   if (Math.random() > 0.3) return null; // 30% 概率，克制
   const store = loadWallet();
   const amount = clamp(randInt(10, 88) + Math.round((affectionOf(store, args.char.id) - 50) / 2), 5, TIP_MAX);

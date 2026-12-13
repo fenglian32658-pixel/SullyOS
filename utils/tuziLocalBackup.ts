@@ -10,6 +10,7 @@ export const TUZI_LOCAL_KEYS = [
   'tuzi:novel-progress:v1',
   'tuzi:chat-link:v1',
   'tuzi:affection-tone:v1',
+  'tuzi:novel-tip:v1',
 ] as const;
 
 export interface TuziLocalBackup {
@@ -38,7 +39,7 @@ export function importTuziLocalBackup(data: unknown): void {
     const value = entries[key];
     if (typeof value !== 'string' || value.length > MAX_ENTRY_LEN) continue;
     // 简洁模式开关是 '1' 标记，其余应为 JSON，坏了就跳过不写
-    if (key !== 'tuzi:concise-chat-mode:v1' && key !== 'tuzi:affection-tone:v1') {
+    if (key !== 'tuzi:concise-chat-mode:v1' && key !== 'tuzi:affection-tone:v1' && key !== 'tuzi:novel-tip:v1') {
       try { JSON.parse(value); } catch { continue; }
     }
     try { localStorage.setItem(key, value); } catch { /* 写不进就跳过，不白屏 */ }

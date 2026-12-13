@@ -20,10 +20,10 @@ import type { ActiveMsg2CharacterConfig } from '../types';
 
 /** 你没回时，角色最多连着主动找你几次（0 = 不限）。一次可以是好几段气泡。 */
 export const DEFAULT_MAX_UNANSWERED_SENDS = 3;
-/** 角色自己排的两次主动消息之间至少隔多少分钟（0 = 不额外限制）。 */
-export const DEFAULT_MIN_SEND_GAP_MINUTES = 10;
-/** 每天最多主动发几次（0 = 不限）。默认不限：这是用户想管钱包时才去开的那道闸。 */
-export const DEFAULT_DAILY_SEND_CAP = 0;
+/** 角色自己排的两次主动消息之间至少隔多少分钟（0 = 不额外限制）。兔子机默认 60 分钟，克制不刷屏。 */
+export const DEFAULT_MIN_SEND_GAP_MINUTES = 60;
+/** 每天最多主动发几次（0 = 不限）。兔子机默认每角色每天最多 3 次；面板里显式设 0 才是不限。 */
+export const DEFAULT_DAILY_SEND_CAP = 3;
 /** 重复的消息连续几次没回就先停（0 = 不停）。 */
 export const DEFAULT_RECURRING_STOP_AFTER = 3;
 /** 同时最多排好几次（用户和角色共用这些名额，重复的只占一个）。 */
@@ -79,7 +79,7 @@ export interface AmsgLimits {
 
 /**
  * 「N 或不限」类的数值：0 = 不限（Infinity），没设 / 坏值 = 默认，其余取正整数并封顶。
- * 默认值本身是 0 的那一项（每日上限），没设时同样落到不限。
+ * 每日上限没设时落到默认值 3，显式设 0 才是不限。
  */
 const resolveCount = (value: unknown, fallback: number, ceiling: number): number => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
