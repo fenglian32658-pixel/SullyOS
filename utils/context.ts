@@ -844,7 +844,7 @@ async function resolveCharacterContext(input: CharacterContextInput) {
         ? input.instructions(rawCoreContext)
         : [rawCoreContext, input.instructions].filter(Boolean).join('\n\n');
     // 兔子机简洁模式：只在私聊/群聊场景、且用户在设置里开启时，追加到核心提示词末尾。
-    const conciseRule = conciseChatRuleForScene(input.scene);
+    const conciseRule = conciseChatRuleForScene(input.scene, char.id);
     const coreContext = conciseRule ? `${instructedContext}\n\n${conciseRule}` : instructedContext;
     return { coreContext, sections };
 }
