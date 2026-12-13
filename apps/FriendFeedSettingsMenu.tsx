@@ -33,7 +33,7 @@ export default function FriendFeedSettingsMenu({onPreferences, onApi, onSources,
             {preference('weights', '谁来发 · 发什么')}
         </div></section>
         <section><h2>内容与连接</h2><div className="ff-settings-menu">
-            {row('哔哔 API 设置', onApi)}
+            {row('微博 API 设置', onApi)}
             {/* iOS 安装包不带微博接入（docs/ios-package.md），不显示这一项 */}
             {packageHas('weibo')&&row('微博与真实内容', onSources, '连接 · 同步 · 主页 · 阅读权限')}
         </div></section>
