@@ -8,6 +8,8 @@ import { processImage } from '../utils/file';
 import { NOVEL_THEMES, analyzeWriterPersonaSimple } from '../utils/novelUtils';
 import NovelWriter from '../components/novel/NovelWriter';
 import NovelReader from '../components/novel/NovelReader';
+import NovelAuthorZone from '../components/novel/NovelAuthorZone';
+import { runAuthorCatchUp } from '../utils/novelAuthor';
 import { generateNovelOutline } from '../utils/novelComments';
 import { CharacterGroupFilterBar, filterCharactersByGroup, GROUP_FILTER_ALL } from '../components/character/CharacterGroupFilter';
 import { Robot, MaskHappy, PenNib, Books, FolderOpen } from '@phosphor-icons/react';
@@ -18,7 +20,7 @@ const NovelApp: React.FC = () => {
     const { closeApp, novels, addNovel, updateNovel, deleteNovel, characters, updateCharacter, apiConfig, addToast, userProfile, worldbooks, characterGroups } = useOS();
     
     // Navigation State
-    const [view, setView] = useState<'shelf' | 'create' | 'write' | 'read' | 'settings' | 'library'>('shelf');
+    const [view, setView] = useState<'shelf' | 'create' | 'write' | 'read' | 'settings' | 'library' | 'author'>('shelf');
     const [activeBook, setActiveBook] = useState<NovelBook | null>(null);
     const [activeTheme, setActiveTheme] = useState(NOVEL_THEMES[0]);
 
@@ -129,6 +131,14 @@ const NovelApp: React.FC = () => {
         });
         return all;
     }, [novels]);
+
+    // 打开小说时补齐角色打卡与离线评论（静默，失败不打扰）
+    const authorCatchUpRef = useRef(false);
+    useEffect(() => {
+        if (authorCatchUpRef.current || !characters.length) return;
+        authorCatchUpRef.current = true;
+        void runAuthorCatchUp({ apiConfig, characters, user: userProfile, novels });
+    }, [characters, novels, apiConfig, userProfile]);
 
     useEffect(() => {
         if (activeBook && collaborators.length > 0 && !targetCharId) {
@@ -329,6 +339,7 @@ const NovelApp: React.FC = () => {
                     <button onClick={closeApp} className="p-3 -ml-3 rounded-full hover:bg-slate-100 active:scale-95 transition-all"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-slate-600"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg></button>
                     <span className="font-black text-2xl text-slate-800 tracking-tight">小说书架</span>
                     <div className="flex gap-2">
+                        <button onClick={() => { setView('author'); trackEvent('打开作者专区'); }} className="h-10 px-3 bg-rose-50 text-rose-500 border border-rose-100 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-rose-100 text-xs font-bold">作者专区</button>
                         <button onClick={() => { setView('library'); trackEvent('打开角色库'); }} className="w-10 h-10 bg-white text-slate-600 border border-slate-200 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-slate-50"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg></button>
                         <button onClick={() => { setView('create'); resetTempState(); trackEvent('打开新建书稿页'); }} className="w-10 h-10 bg-slate-900 text-white rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform hover:bg-black"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg></button>
                     </div>
@@ -417,6 +428,10 @@ const NovelApp: React.FC = () => {
                 <Modal isOpen={isWorldbookModalOpen} title="导入世界书设定" onClose={() => setIsWorldbookModalOpen(false)}><div className="max-h-[50vh] overflow-y-auto no-scrollbar space-y-2 p-1">{worldbooks.map(wb => (<button key={wb.id} onClick={() => importWorldbook(wb)} className="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-indigo-300 bg-white shadow-sm active:scale-95 transition-all"><div className="font-bold text-slate-700 text-sm">{wb.title}</div><div className="text-[10px] text-slate-400 mt-1">{wb.category || '未分类'}</div></button>))}</div></Modal>
             </div>
         );
+    }
+
+    if (view === 'author') {
+        return <NovelAuthorZone novels={novels} characters={characters} userProfile={userProfile} apiConfig={apiConfig} addToast={addToast} onBack={() => setView('shelf')} onOpenBook={(book) => { setActiveBook(book); setView('read'); }} />;
     }
 
     if (view === 'read' && activeBook) {
