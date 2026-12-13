@@ -35,7 +35,7 @@ const importers: Partial<Record<AppID, () => Promise<unknown>>> = {
   [AppID.ThemeMaker]: () => import('../chat/LegacyBubbleMakerEntry'),
   [AppID.Appearance]: () => import('../../apps/Appearance'),
   [AppID.Gallery]: () => import('../../apps/Gallery'),
-  [AppID.Date]: () => import('../../apps/DateApp'),
+  [AppID.Date]: () => import('../../apps/StoryMeetApp'),
   [AppID.User]: () => import('../../apps/UserApp'),
   [AppID.Journal]: () => import('../../apps/JournalApp'),
   [AppID.Schedule]: () => import('../../apps/ScheduleApp'),
