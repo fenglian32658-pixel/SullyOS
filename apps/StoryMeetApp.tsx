@@ -3,7 +3,10 @@ import React, { useEffect, useMemo, useRef, useState} from 'react';
 import { useOS} from '../context/OSContext';
 import {
 STORY_MEET_SCENES,
+consumePendingStoryMeetAccept,
 generateStoryMeetInvite,
+isStoryMeetChatInviteEnabled,
+setStoryMeetChatInviteEnabled,
 generateStoryMeetReply,
 loadStoryMeetStore,
 persistStoryMeetTurn,
@@ -25,6 +28,7 @@ const [customPlace, setCustomPlace] = useState('');
 const [input, setInput] = useState('');
 const [busy, setBusy] = useState('');
 const [error, setError] = useState('');
+const [chatInviteEnabled, setChatInviteEnabled] = useState(isStoryMeetChatInviteEnabled);
 const scrollRef = useRef<HTMLDivElement>(null);
 
 const char = useMemo(() => characters.find(c => c.id === charId) || characters[0], [characters, charId]);
@@ -78,6 +82,34 @@ setError(e instanceof Error? e.message: '开场生成失败');
 setBusy('');
 }
 };
+
+// 私聊里接受了邀请卡：打开本 App 时以该邀请直接开局（只消费一次）。
+const pendingAcceptConsumedRef = useRef(false);
+const pendingAcceptRef = useRef<StoryMeetInvite | null>(null);
+useEffect(() => {
+if (pendingAcceptConsumedRef.current) return;
+const pending = consumePendingStoryMeetAccept();
+if (!pending) return;
+pendingAcceptConsumedRef.current = true;
+const target = characters.find(c => c.id === pending.charId);
+if (target && target.id !== char?.id) {
+setCharId(target.id);
+setActiveCharacterId(target.id);
+}
+// startSession 用当前 char；角色不一致时等 char 切换后由下方 effect 补开
+if (target && char && target.id === char.id) {
+void startSession(pending.place, pending.timeText, pending.message);
+} else if (target) {
+pendingAcceptRef.current = pending;
+}
+}, [char?.id]);
+
+useEffect(() => {
+const pending = pendingAcceptRef.current;
+if (!pending || !char || pending.charId !== char.id) return;
+pendingAcceptRef.current = null;
+void startSession(pending.place, pending.timeText, pending.message);
+}, [char?.id]);
 
 const askInvite = async () => {
 if (!char || busy) return;
@@ -277,7 +309,16 @@ className={`px-3 py-1.5 rounded-full text-sm ${c.id === char.id? 'bg-slate-800 t
 
 <section className="rounded-3xl bg-white border border-slate-200 p-4">
 <h2 className="text-sm font-bold">等 {char.name} 邀请你</h2>
-<p className="text-xs text-slate-500 mt-1">角色会按自己的性格和你们聊过的内容，定地点和时间发来邀请卡。</p>
+<p className="text-xs text-slate-500 mt-1">角色会按自己的性格和你们聊过的内容，定地点和时间发来邀请卡。私聊里也能收到邀请卡，点接受直接来这里见面。</p>
+<label className="mt-3 flex items-center justify-between gap-3 text-sm">
+<span>私聊主动邀请卡<span className="block text-xs text-slate-400">角色偶尔在私聊里主动约你，每天最多一张</span></span>
+<input
+type="checkbox"
+checked={chatInviteEnabled}
+onChange={e => { setChatInviteEnabled(e.target.checked); setStoryMeetChatInviteEnabled(e.target.checked); }}
+className="w-5 h-5 accent-rose-500"
+/>
+</label>
 <button className="mt-3 w-full py-2.5 rounded-full bg-slate-800 text-white font-bold" disabled={!!busy} onClick={() => void askInvite()}>
 {busy === 'invite'? '正在想怎么约你…': '看看 ta 会不会约我'}
 </button>
