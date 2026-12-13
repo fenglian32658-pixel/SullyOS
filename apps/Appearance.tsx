@@ -1102,6 +1102,22 @@ const Appearance: React.FC = () => {
                         )}
                     </button>
 
+                    {/* 兔子机图标：一套兔耳 SVG 图标，与桌面皮肤并存 */}
+                    <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-pink-50 border border-pink-100 px-4 py-3">
+                        <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-700">兔子机图标</div>
+                            <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">桌面和 Dock 换成兔子主题一套图，奶油粉配色带兔耳；关掉恢复原图标（森间手记皮肤下不生效）</div>
+                        </div>
+                        <button
+                            onClick={() => updateTheme({ tuziIcons: theme.tuziIcons === true ? false : true })}
+                            className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${theme.tuziIcons === true ? 'bg-primary' : 'bg-slate-300'}`}
+                            aria-label="兔子机图标"
+                            aria-pressed={theme.tuziIcons === true}
+                        >
+                            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${theme.tuziIcons === true ? 'translate-x-5' : ''}`} />
+                        </button>
+                    </div>
+
                     {/* 动森模式专属：聊天 App 是否联动 */}
                     {(theme.skin || 'default') === 'animalcrossing' && (
                         <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 border border-slate-100 px-4 py-3">

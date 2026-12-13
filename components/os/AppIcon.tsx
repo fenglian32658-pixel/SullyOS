@@ -5,6 +5,7 @@ import { Icons } from '../../constants';
 import { isPaperWallpaper, useOS } from '../../context/OSContext';
 import { useBlobRefUrl } from '../../utils/blobRef';
 import { getAcnhIcon } from './acnhIcons';
+import { getTuziIcon, TUZI_TILE_COLORS } from './tuziIcons';
 import { preloadApp } from './appPreload';
 import { isReducedBlurActive } from '../../utils/blurPolicy';
 
@@ -31,6 +32,8 @@ const AppIcon: React.FC<AppIconProps> = React.memo(({ app, onClick, size = 'md',
   const IconComponent = Icons[app.icon] || Icons.Settings;
   const customIconUrl = useBlobRefUrl(customIcons[app.id]);
   const isNook = theme.skin === 'animalcrossing';
+  // 兔子机图标开关（外观→桌面风格）：开启后整套替换桌面/Dock 图标；动森皮肤优先级更高。
+  const tuziIcon = !isNook && theme.tuziIcons === true ? getTuziIcon(app.id) : null;
   const isPaperDesktop = theme.skin !== 'animalcrossing' && theme.skin !== 'mobilegame' && theme.skin !== 'tamagotchi' && isPaperWallpaper(theme.wallpaper);
   const preserveCustomOutline = !!customIconUrl && theme.preserveCustomIconOutlines === true;
   // 动森皮肤下标签用深棕色，其余优先采用宿主皮肤传入的 contentColorOverride，其次沿用主题 contentColor。
@@ -64,6 +67,33 @@ const AppIcon: React.FC<AppIconProps> = React.memo(({ app, onClick, size = 'md',
         {!hideLabel && (
           <span
             className={`${size === 'sm' ? 'text-[9px] tracking-wide' : 'text-[10.5px] tracking-wide'} font-bold max-w-full truncate ${variant === 'dock' ? 'hidden' : 'block'}`}
+            style={{ color: contentColor }}
+          >
+            {app.name}
+          </span>
+        )}
+      </button>
+    );
+  }
+
+  // 兔子机图标：奶油粉瓦片 + 兔耳 SVG 整套图（用户自定义图标也一并盖掉，关开关即恢复）。
+  if (tuziIcon) {
+    return (
+      <button
+        onClick={onClick}
+        onPointerDown={() => preloadApp(app.id)}
+        className="flex flex-col items-center gap-1.5 group relative active:scale-95 transition-transform duration-200"
+        style={{ WebkitTapHighlightColor: 'transparent' }}
+      >
+        <div
+          className={`${sizeClasses} relative flex items-center justify-center overflow-hidden shadow-[0_4px_12px_rgba(122,90,78,0.18)] border border-white/50`}
+          style={{ backgroundColor: TUZI_TILE_COLORS[app.id] || '#FFE0EC', borderRadius: '32%' }}
+        >
+          <div className="w-[86%] h-[86%] relative">{tuziIcon}</div>
+        </div>
+        {!hideLabel && (
+          <span
+            className={`${size === 'sm' ? 'text-[8.5px]' : 'text-[10px]'} tracking-widest font-bold uppercase opacity-80 text-shadow-md transition-opacity max-w-full truncate ${variant === 'dock' ? 'hidden' : 'block'}`}
             style={{ color: contentColor }}
           >
             {app.name}
