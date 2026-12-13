@@ -30,6 +30,7 @@ import {
 } from './worldbook';
 import { buildSARModulePrompt } from './vrWorld/sarModuleRuntime';
 import { filterWorldbooksForScene, isWorldbookSceneAllowed, type WorldbookSceneId } from './worldbookScenes';
+import { conciseChatRuleForScene } from './conciseChatMode';
 
 /**
  * Memory Central
@@ -839,9 +840,12 @@ async function resolveCharacterContext(input: CharacterContextInput) {
         char, user, input.includeDetailedMemories, input.memoryPalaceContext,
         groupOptions, timeOptions, input.layout,
     );
-    const coreContext = typeof input.instructions === 'function'
+    const instructedContext = typeof input.instructions === 'function'
         ? input.instructions(rawCoreContext)
         : [rawCoreContext, input.instructions].filter(Boolean).join('\n\n');
+    // 兔子机简洁模式：只在私聊/群聊场景、且用户在设置里开启时，追加到核心提示词末尾。
+    const conciseRule = conciseChatRuleForScene(input.scene);
+    const coreContext = conciseRule ? `${instructedContext}\n\n${conciseRule}` : instructedContext;
     return { coreContext, sections };
 }
 
