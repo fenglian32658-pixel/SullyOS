@@ -7,6 +7,8 @@ import ConfirmDialog from '../components/os/ConfirmDialog';
 import { processImage } from '../utils/file';
 import { NOVEL_THEMES, analyzeWriterPersonaSimple } from '../utils/novelUtils';
 import NovelWriter from '../components/novel/NovelWriter';
+import NovelReader from '../components/novel/NovelReader';
+import { generateNovelOutline } from '../utils/novelComments';
 import { CharacterGroupFilterBar, filterCharactersByGroup, GROUP_FILTER_ALL } from '../components/character/CharacterGroupFilter';
 import { Robot, MaskHappy, PenNib, Books, FolderOpen } from '@phosphor-icons/react';
 import { trackEvent } from '../utils/analytics';
@@ -16,7 +18,7 @@ const NovelApp: React.FC = () => {
     const { closeApp, novels, addNovel, updateNovel, deleteNovel, characters, updateCharacter, apiConfig, addToast, userProfile, worldbooks, characterGroups } = useOS();
     
     // Navigation State
-    const [view, setView] = useState<'shelf' | 'create' | 'write' | 'settings' | 'library'>('shelf');
+    const [view, setView] = useState<'shelf' | 'create' | 'write' | 'read' | 'settings' | 'library'>('shelf');
     const [activeBook, setActiveBook] = useState<NovelBook | null>(null);
     const [activeTheme, setActiveTheme] = useState(NOVEL_THEMES[0]);
 
@@ -77,6 +79,24 @@ const NovelApp: React.FC = () => {
 
     // Writer State (Lifted slightly for init)
     const [targetCharId, setTargetCharId] = useState<string | null>(null);
+    const [writeDirection, setWriteDirection] = useState('');
+    const [ideaText, setIdeaText] = useState('');
+    const [ideaLeadId, setIdeaLeadId] = useState('');
+    const [generatingOutline, setGeneratingOutline] = useState(false);
+    const handleGenerateOutline = async () => {
+        if (!ideaText.trim()) { addToast('先写个想法或梗概', 'error'); return; }
+        setGeneratingOutline(true);
+        try {
+            const lead = characters.find(c => c.id === ideaLeadId) || null;
+            const o = await generateNovelOutline({ apiConfig, idea: ideaText.trim(), leadChar: lead, user: userProfile });
+            setTempTitle(o.title); setTempSummary(o.summary);
+            setTempWorld([o.worldSetting, o.outline ? `【章节大纲】\n${o.outline}` : ''].filter(Boolean).join('\n\n'));
+            setTempProtagonists(o.protagonists.map((p, i) => ({ id: `proto-${Date.now()}-${i}`, ...p })));
+            if (lead) setSelectedCollaborators(new Set([lead.id]));
+            addToast('大纲生成好了，检查一下再保存', 'success');
+        } catch (e) { addToast(e instanceof Error ? e.message : '大纲生成失败', 'error'); }
+        finally { setGeneratingOutline(false); }
+    };
     useAppShortcut(ShortcutAppID.Novel, intent => {
         setShowPersonaModal(false); setIsEditingPersona(false);
         if (intent.entryId === 'library') {
@@ -307,7 +327,7 @@ const NovelApp: React.FC = () => {
                 <div className="bg-white/80 backdrop-blur-md z-20 shrink-0 border-b border-slate-100" style={{ paddingTop: 'var(--chrome-top)' }}>
                     <div className="flex items-center justify-between px-6 py-3">
                     <button onClick={closeApp} className="p-3 -ml-3 rounded-full hover:bg-slate-100 active:scale-95 transition-all"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-slate-600"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg></button>
-                    <span className="font-black text-2xl text-slate-800 tracking-tight">我的手稿</span>
+                    <span className="font-black text-2xl text-slate-800 tracking-tight">小说书架</span>
                     <div className="flex gap-2">
                         <button onClick={() => { setView('library'); trackEvent('打开角色库'); }} className="w-10 h-10 bg-white text-slate-600 border border-slate-200 rounded-full flex items-center justify-center shadow-sm active:scale-95 transition-transform hover:bg-slate-50"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg></button>
                         <button onClick={() => { setView('create'); resetTempState(); trackEvent('打开新建书稿页'); }} className="w-10 h-10 bg-slate-900 text-white rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform hover:bg-black"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg></button>
@@ -320,7 +340,7 @@ const NovelApp: React.FC = () => {
                         const wordCount = book.segments.reduce((acc, seg) => acc + (seg.type === 'story' ? seg.content.length : 0), 0);
                         const bgStyle = book.coverImage ? { backgroundImage: `url(${book.coverImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {};
                         return (
-                            <div key={book.id} onClick={() => { setActiveBook(book); setView('write'); trackEvent('打开书稿写作页'); }} className="group relative aspect-auto min-h-[14rem] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-100 cursor-pointer flex flex-col">
+                            <div key={book.id} onClick={() => { setActiveBook(book); setView('read'); trackEvent('打开小说阅读器'); }} className="group relative aspect-auto min-h-[14rem] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-100 cursor-pointer flex flex-col">
                                 <div className={`h-28 shrink-0 ${style.bg} relative p-4 flex flex-col justify-end`} style={bgStyle}>
                                     <div className={`absolute inset-0 ${book.coverImage ? 'bg-black/30' : ''}`}></div>
                                     <div className="relative z-10"><h3 className={`font-bold text-lg leading-tight line-clamp-2 ${book.coverImage ? 'text-white drop-shadow-md' : style.text}`}>{book.title}</h3>{book.subtitle && <p className={`text-[10px] font-bold opacity-80 uppercase tracking-wide truncate ${book.coverImage ? 'text-white' : style.text}`}>{book.subtitle}</p>}</div>
@@ -352,6 +372,15 @@ const NovelApp: React.FC = () => {
                     </div>
                 </div>
                 <div className="flex-1 overflow-y-auto p-6 space-y-8 pb-20">
+                    {view === 'create' && <section className="space-y-3 bg-rose-50 border border-rose-100 rounded-3xl p-4">
+                        <div className="font-black text-slate-800">给个想法，AI 帮你开书</div>
+                        <textarea value={ideaText} onChange={e => setIdeaText(e.target.value)} placeholder="比如：重生回高中，追回错过的青梅竹马，甜虐…" className="w-full h-20 bg-white rounded-xl p-3 text-sm resize-none outline-none" />
+                        <select value={ideaLeadId} onChange={e => setIdeaLeadId(e.target.value)} className="w-full bg-white rounded-xl px-3 py-2.5 text-sm outline-none">
+                            <option value="">主角：AI 新 invent 人物</option>
+                            {characters.map(c => <option key={c.id} value={c.id}>主角用我的角色：{c.name}</option>)}
+                        </select>
+                        <button onClick={handleGenerateOutline} disabled={generatingOutline} className="w-full py-3 rounded-2xl bg-rose-500 text-white font-bold text-sm disabled:opacity-50 active:scale-95 transition-transform">{generatingOutline ? '正在生成书名和大纲…' : '生成书名 / 简介 / 大纲'}</button>
+                    </section>}
                     <section className="space-y-4">
                         <input value={tempTitle} onChange={e => setTempTitle(e.target.value)} placeholder="书名" className="w-full text-2xl font-bold bg-transparent border-b border-slate-200 py-2 outline-none focus:border-slate-800 font-serif" />
                         <input value={tempSubtitle} onChange={e => setTempSubtitle(e.target.value)} placeholder="卷名/副标题" className="w-full text-sm font-bold bg-transparent border-b border-slate-200 py-2 outline-none focus:border-slate-800 text-slate-600" />
@@ -390,6 +419,11 @@ const NovelApp: React.FC = () => {
         );
     }
 
+    if (view === 'read' && activeBook) {
+        const fresh = novels.find(b => b.id === activeBook.id) || activeBook;
+        return <NovelReader book={fresh} characters={characters} userProfile={userProfile} apiConfig={apiConfig} addToast={addToast} onBack={() => setView('shelf')} onWrite={(d) => { setWriteDirection(d); setActiveBook(fresh); setView('write'); }} />;
+    }
+
     // 3. Writing View (Delegated)
     if (view === 'write' && activeBook) {
         return (
@@ -405,6 +439,7 @@ const NovelApp: React.FC = () => {
                 targetCharId={targetCharId}
                 setTargetCharId={setTargetCharId}
                 onOpenSettings={handleEditBookSettings}
+                initialDirection={writeDirection}
             />
         );
     }
