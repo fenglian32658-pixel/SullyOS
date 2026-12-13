@@ -45,6 +45,7 @@ import {
 } from '../utils/amsg2TimeAwarenessGate';
 import { buildWorldbookCatalog, resolveWorldbookCategoryMeta, toMountedWorldbook, WORLDBOOK_DEFAULT_CATEGORY, type WorldbookPackage } from '../utils/worldbook';
 import { stripSensitiveCardFields } from '../utils/characterCard';
+import { parseExternalCharacterCard, type ParsedCharacterCard } from '../utils/tavernCardImport';
 import { shareOrDownloadFile } from '../utils/shareExport';
 import { readShareText } from '../utils/pngShare';
 import { confirmExportSafety } from '../utils/exportGuard';
@@ -171,6 +172,9 @@ const Character: React.FC<{ profileCharacterId?: string }> = ({ profileCharacter
   }, [characters, profileCharacterId]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cardImportRef = useRef<HTMLInputElement>(null);
+  // 兔子机：外部角色卡（酒馆/QU PHONE）导入预览，确认后才落库
+  const [pendingCardImport, setPendingCardImport] = useState<ParsedCharacterCard | null>(null);
+  const [isConfirmingCardImport, setIsConfirmingCardImport] = useState(false);
   
   // Race Condition Guards
   const editingIdRef = useRef<string | null>(null);
@@ -1164,12 +1168,20 @@ ${isInitialGeneration ? `
       if (!file) return;
 
       try {
+          // 兔子机：先识别外部角色卡（酒馆 JSON/PNG、QU PHONE PNG），命中走预览确认；
+          // 不是外部卡（糯米机自有格式/普通文件）返回 null，继续原有流程。
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const external = await parseExternalCharacterCard(bytes, file.name);
+          if (external) {
+              setPendingCardImport(external);
+              return;
+          }
           let data: CharacterExportData;
           try {
               data = JSON.parse(await readShareText(file, 'character'));
               if (data?.type !== 'sully_character_card') throw new Error();
           } catch {
-              throw new Error('糯米机仅支持导入糯米机专用格式角色卡，无法导入酒馆角色卡。');
+              throw new Error('无法识别这张角色卡。支持酒馆 JSON/PNG、QU PHONE PNG 和糯米机格式；普通图片里没有角色数据，无法导入。');
           }
 
           // 导入侧同样剥离凭据 / 美化 / 语言 / 运行时状态：即便对方给的是旧版
@@ -1234,6 +1246,78 @@ ${isInitialGeneration ? `
           addToast(err.message || '导入失败', 'error');
       } finally {
           if (cardImportRef.current) cardImportRef.current.value = '';
+      }
+  };
+
+  // 兔子机：确认导入外部角色卡。世界书全部进世界书库但不自动挂载，用户自己勾选。
+  const confirmExternalCardImport = async () => {
+      const card = pendingCardImport;
+      if (!card || isConfirmingCardImport) return;
+      setIsConfirmingCardImport(true);
+      try {
+          const now = Date.now();
+          let importedEntries = 0;
+          let skippedEntries = 0;
+          const existing = [...worldbooks];
+          for (const book of card.books) {
+              for (const entry of book.entries) {
+                  const duplicate = existing.some(wb => wb.category === book.name && wb.title === entry.title && wb.content === entry.content);
+                  if (duplicate) { skippedEntries++; continue; }
+                  let title = entry.title;
+                  let suffix = 2;
+                  while (existing.some(wb => wb.category === book.name && wb.title === title)) {
+                      title = `${entry.title}（导入${suffix > 2 ? suffix : ''}）`;
+                      suffix++;
+                  }
+                  const wb: Worldbook = {
+                      ...resolveWorldbookCategoryMeta(existing, book.name),
+                      id: `wb-import-${now}-${Math.random().toString(36).slice(2, 9)}`,
+                      title,
+                      content: entry.content,
+                      category: book.name,
+                      key: entry.key,
+                      keysecondary: entry.keysecondary,
+                      constant: entry.constant,
+                      selective: entry.selective,
+                      order: entry.order,
+                      position: entry.position,
+                      disable: entry.disable,
+                      probability: entry.probability,
+                      depth: entry.depth,
+                      createdAt: now,
+                      updatedAt: now,
+                  };
+                  await addWorldbook(wb);
+                  existing.push(wb);
+                  importedEntries++;
+              }
+          }
+          const newChar: CharacterProfile = {
+              id: `char-${now}-${Math.random().toString(36).slice(2, 9)}`,
+              name: card.name,
+              avatar: card.avatar,
+              description: card.description,
+              systemPrompt: card.systemPrompt,
+              worldview: card.worldview,
+              memories: [],
+              refinedMemories: {},
+              activeMemoryMonths: [],
+              mountedWorldbooks: [],
+              emotionConfig: { enabled: true },
+              ...(card.socialHandle ? { socialProfile: { handle: card.socialHandle, bio: card.socialBio } } : {}),
+          };
+          await DB.saveCharacter(stripSensitiveCardFields(newChar));
+          trackEvent('导入外部角色卡');
+          setPendingCardImport(null);
+          const wbSuffix = importedEntries > 0 ? `，${importedEntries} 条世界书已进世界书库（未挂载，自己去世界书里勾选）` : '';
+          const skipSuffix = skippedEntries > 0 ? `，跳过 ${skippedEntries} 条重复世界书` : '';
+          addToast(`角色 ${card.name} 导入成功${wbSuffix}${skipSuffix}`, 'success');
+          setTimeout(() => window.location.reload(), 800);
+      } catch (err: any) {
+          console.error(err);
+          addToast(err?.message || '导入失败', 'error');
+      } finally {
+          setIsConfirmingCardImport(false);
       }
   };
 
@@ -2311,6 +2395,43 @@ ${isInitialGeneration ? `
                     关闭「聊天 · 时间感知强化」后，默认会一并停用该角色的主动消息 2.0 并取消待发排期；强行保留可能出现早晚问候、作息与剧情时段错乱等问题。
                 </p>
             </div>
+        </Modal>
+        <Modal
+            isOpen={!!pendingCardImport}
+            title="导入角色卡"
+            onClose={() => { if (!isConfirmingCardImport) setPendingCardImport(null); }}
+            footer={<div className="flex gap-2 w-full">
+                <button type="button" disabled={isConfirmingCardImport} onClick={() => setPendingCardImport(null)}
+                    className="flex-1 py-3 bg-slate-100 text-slate-600 font-bold rounded-2xl active:scale-95 transition-transform disabled:opacity-50">取消</button>
+                <button type="button" disabled={isConfirmingCardImport} onClick={() => void confirmExternalCardImport()}
+                    className="flex-[2] py-3 bg-primary text-white font-bold rounded-2xl active:scale-95 transition-transform disabled:opacity-50">
+                    {isConfirmingCardImport ? '导入中...' : '确认导入'}
+                </button>
+            </div>}
+        >
+            {pendingCardImport && (
+                <div className="space-y-3 py-2 text-sm text-slate-600">
+                    <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 shrink-0 rounded-full overflow-hidden border border-violet-100 bg-violet-50">
+                            {pendingCardImport.avatar
+                                ? <TokenImg value={pendingCardImport.avatar} className="w-full h-full object-cover" alt={pendingCardImport.name} />
+                                : <div className="w-full h-full flex items-center justify-center text-violet-300 text-xl font-bold">{pendingCardImport.name.slice(0, 1)}</div>}
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-lg font-bold text-slate-800 truncate">{pendingCardImport.name}</p>
+                            <p className="text-xs text-violet-400">{pendingCardImport.sourceLabel}</p>
+                            {!!pendingCardImport.description && <p className="text-xs text-slate-500 truncate mt-1">{pendingCardImport.description}</p>}
+                        </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 border border-slate-100 px-4 py-3 space-y-1 text-xs leading-relaxed">
+                        <p>角色设定：约 {pendingCardImport.settingChars} 字</p>
+                        <p>世界书：{pendingCardImport.books.length} 本，共 {pendingCardImport.books.reduce((n, b) => n + b.entries.length, 0)} 条（导入到世界书库，不自动挂载）</p>
+                        {pendingCardImport.books.map(b => <p key={b.name} className="text-slate-400">· {b.name}（{b.entries.length} 条）</p>)}
+                        {!!pendingCardImport.tags.length && <p>标签：{pendingCardImport.tags.join('、')}</p>}
+                    </div>
+                    <p className="text-xs text-slate-400">确认后角色会出现在神经链接列表里；卡里若带 API 密钥等敏感字段会被剥离，不会导入。</p>
+                </div>
+            )}
         </Modal>
         {confirmDialog}
     </div>
