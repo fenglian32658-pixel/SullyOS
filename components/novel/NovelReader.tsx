@@ -11,6 +11,7 @@ import {
   loadWallet, applyTx, affectionOf, addAffection, saveWallet,
   generateCharacterTip, generatePasserbyTip, CURRENCY_NAME,
 } from '../../utils/tuziWallet';
+import { fallbackCoverDataUrl } from '../../utils/novelCover';
 
 interface NovelReaderProps {
   book: NovelBook;
@@ -122,6 +123,7 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
       <div className={`shrink-0 border-b ${night ? 'border-white/10' : 'border-slate-200/70'}`} style={{ paddingTop: 'var(--chrome-top)' }}>
         <div className="flex items-center gap-2 px-4 py-3">
           <button onClick={onBack} className="p-2 -ml-2 rounded-full active:scale-90 transition-transform">‹</button>
+          <img src={book.coverImage || fallbackCoverDataUrl(book)} alt="" className="w-9 h-12 rounded-md object-cover shadow shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="font-bold truncate">{book.title}</div>
             <div className="text-[11px] opacity-60">{chapter ? chapter.title : '暂无章节'} · 共 {chapters.length} 章</div>

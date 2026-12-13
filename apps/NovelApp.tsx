@@ -11,6 +11,7 @@ import NovelReader from '../components/novel/NovelReader';
 import NovelAuthorZone from '../components/novel/NovelAuthorZone';
 import { runAuthorCatchUp } from '../utils/novelAuthor';
 import { generateNovelOutline } from '../utils/novelComments';
+import { generateNovelCover, fallbackCoverDataUrl, loadNovelCoverApi, saveNovelCoverApi } from '../utils/novelCover';
 import { CharacterGroupFilterBar, filterCharactersByGroup, GROUP_FILTER_ALL } from '../components/character/CharacterGroupFilter';
 import { Robot, MaskHappy, PenNib, Books, FolderOpen } from '@phosphor-icons/react';
 import { trackEvent } from '../utils/analytics';
@@ -36,6 +37,8 @@ const NovelApp: React.FC = () => {
     // Cover Image State
     const [coverInputUrl, setCoverInputUrl] = useState('');
     const [tempCoverImage, setTempCoverImage] = useState('');
+    const [generatingCover, setGeneratingCover] = useState(false);
+    const [coverApi, setCoverApi] = useState(loadNovelCoverApi);
     const fileInputRef = useRef<HTMLInputElement>(null);
     
     // Protagonist Modal State
@@ -224,6 +227,31 @@ const NovelApp: React.FC = () => {
 
     const handleCoverUrlBlur = () => { if (coverInputUrl) setTempCoverImage(coverInputUrl); };
 
+    // AI 封面：配了生图模型调生图 API，没配/失败降级渐变排版封面
+    const handleGenerateCover = async () => {
+        if (!tempTitle.trim()) { addToast('先填书名，再生成封面', 'error'); return; }
+        if (generatingCover) return;
+        saveNovelCoverApi(coverApi);
+        setGeneratingCover(true);
+        try {
+            const r = await generateNovelCover({ title: tempTitle.trim(), subtitle: tempSubtitle, summary: tempSummary, worldSetting: tempWorld }, apiConfig);
+            setTempCoverImage(r.image);
+            addToast(r.note || 'AI 封面生成好了', r.source === 'ai' ? 'success' : 'info');
+            trackEvent('生成小说封面');
+        } finally { setGeneratingCover(false); }
+    };
+
+    // 书架上直接给已有书换封面
+    const handleShelfCover = async (book: NovelBook) => {
+        if (generatingCover) return;
+        setGeneratingCover(true);
+        try {
+            const r = await generateNovelCover(book, apiConfig);
+            await updateNovel(book.id, { ...book, coverImage: r.image });
+            addToast(r.note || `《${book.title}》封面换好了`, r.source === 'ai' ? 'success' : 'info');
+        } finally { setGeneratingCover(false); }
+    };
+
     // --- Protagonist Management ---
     const openProtagonistEdit = (p?: NovelProtagonist) => {
         setEditingProtagonist(p || { id: `proto-${Date.now()}`, name: '', role: '主角', description: '' });
@@ -349,17 +377,19 @@ const NovelApp: React.FC = () => {
                     {novels.map(book => {
                         const style = getTheme(book.coverStyle);
                         const wordCount = book.segments.reduce((acc, seg) => acc + (seg.type === 'story' ? seg.content.length : 0), 0);
-                        const bgStyle = book.coverImage ? { backgroundImage: `url(${book.coverImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {};
+                        const coverSrc = book.coverImage || fallbackCoverDataUrl(book);
+                        const bgStyle = { backgroundImage: `url("${coverSrc}")`, backgroundSize: 'cover', backgroundPosition: 'center' };
                         return (
                             <div key={book.id} onClick={() => { setActiveBook(book); setView('read'); trackEvent('打开小说阅读器'); }} className="group relative aspect-auto min-h-[14rem] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-100 cursor-pointer flex flex-col">
                                 <div className={`h-28 shrink-0 ${style.bg} relative p-4 flex flex-col justify-end`} style={bgStyle}>
-                                    <div className={`absolute inset-0 ${book.coverImage ? 'bg-black/30' : ''}`}></div>
-                                    <div className="relative z-10"><h3 className={`font-bold text-lg leading-tight line-clamp-2 ${book.coverImage ? 'text-white drop-shadow-md' : style.text}`}>{book.title}</h3>{book.subtitle && <p className={`text-[10px] font-bold opacity-80 uppercase tracking-wide truncate ${book.coverImage ? 'text-white' : style.text}`}>{book.subtitle}</p>}</div>
+                                    {book.coverImage && <><div className="absolute inset-0 bg-black/30"></div>
+                                    <div className="relative z-10"><h3 className="font-bold text-lg leading-tight line-clamp-2 text-white drop-shadow-md">{book.title}</h3>{book.subtitle && <p className="text-[10px] font-bold opacity-80 uppercase tracking-wide truncate text-white">{book.subtitle}</p>}</div></>}
                                 </div>
                                 <div className="p-4 flex-1 flex flex-col justify-between">
                                     <p className="text-xs text-slate-500 line-clamp-3 leading-relaxed mb-3">{book.summary || '暂无简介...'}</p>
                                     <div className="flex items-center justify-between pt-3 border-t border-slate-50"><div className="flex -space-x-2">{characters.filter(c => book.collaboratorIds.includes(c.id)).map(c => (<TokenImg key={c.id} value={c.avatar} className="w-6 h-6 rounded-full border-2 border-white object-cover" />))}</div><span className="text-[10px] text-slate-400 font-mono bg-slate-50 px-2 py-0.5 rounded-full">{(wordCount/1000).toFixed(1)}k 字</span></div>
                                 </div>
+                                <button onClick={(e) => { e.stopPropagation(); void handleShelfCover(book); }} disabled={generatingCover} className="absolute top-2 left-2 text-[10px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 backdrop-blur rounded-full px-2 py-1 disabled:opacity-50">{generatingCover ? '生成中…' : '换封面'}</button>
                                 <button onClick={(e) => { e.stopPropagation(); handleDeleteBook(book.id); }} className="absolute top-2 right-2 text-slate-400/50 hover:text-red-500 p-2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/20 backdrop-blur rounded-full">×</button>
                             </div>
                         );
@@ -405,6 +435,15 @@ const NovelApp: React.FC = () => {
                             <div className="flex gap-3 items-center">
                                 <div onClick={() => fileInputRef.current?.click()} className="w-16 h-24 bg-slate-100 rounded-md border-2 border-dashed border-slate-300 flex items-center justify-center cursor-pointer hover:border-slate-500 relative overflow-hidden">{tempCoverImage ? <img src={tempCoverImage} className="w-full h-full object-cover" /> : <span className="text-xs text-slate-400">+</span>}<input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleCoverUpload} /></div>
                                 <div className="flex-1 space-y-2"><input value={coverInputUrl} onChange={e => setCoverInputUrl(e.target.value)} onBlur={handleCoverUrlBlur} placeholder="粘贴图片链接..." className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-400" />{tempCoverImage && <button onClick={() => { setTempCoverImage(''); setCoverInputUrl(''); }} className="text-xs text-red-400 underline">清除封面</button>}</div>
+                            </div>
+                            <button onClick={handleGenerateCover} disabled={generatingCover} className="w-full mt-3 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">{generatingCover ? '正在生成封面…' : 'AI 生成封面 / 换一张'}</button>
+                            <div className="mt-2 space-y-1.5">
+                                <input value={coverApi.model} onChange={e => setCoverApi({ ...coverApi, model: e.target.value })} placeholder="生图模型名（如 gpt-image-1，留空用渐变封面）" className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-400" />
+                                <div className="flex gap-1.5">
+                                    <input value={coverApi.baseUrl} onChange={e => setCoverApi({ ...coverApi, baseUrl: e.target.value })} placeholder="生图地址（留空跟随全局 API）" className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-400" />
+                                    <input value={coverApi.apiKey} onChange={e => setCoverApi({ ...coverApi, apiKey: e.target.value })} placeholder="生图 Key（留空跟随全局）" type="password" className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-400" />
+                                </div>
+                                <p className="text-[10px] text-slate-400">按书名/简介/题材生成竖版封面；没配置生图模型时自动用渐变排版封面。</p>
                             </div>
                         </div>
                     </section>
