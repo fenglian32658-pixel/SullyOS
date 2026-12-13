@@ -96,12 +96,10 @@ export const INSTALLED_APPS: AppConfig[] = [
   { id: AppID.User, name: '档案', icon: 'User', color: 'blue' },
   // { id: AppID.Handbook, name: '手账', icon: 'Handbook', color: 'fuchsia' }, // Hidden temporarily, pending update
   { id: AppID.Worldbook, name: '世界书', icon: 'Worldbook', color: 'indigo' },
-  { id: AppID.FAQ, name: '使用帮助', icon: 'FAQ', color: 'indigo' },
   { id: AppID.Gallery, name: '相册', icon: 'Gallery', color: 'orange' },
   // iOS 包不带小红书，两个 App 不进桌面（docs/ios-package.md）；openApp 里另有一道闸。
   ...(packageHas('xiaohongshu') ? [
     { id: AppID.XhsFreeRoam, name: '自由活动', icon: 'XhsFreeRoam', color: 'rose' },
-    { id: AppID.XhsStock, name: '小红书图库', icon: 'XhsStock', color: 'red' },
   ] : []),
   { id: AppID.Appearance, name: '外观', icon: 'Appearance', color: 'slate' },
   { id: AppID.Settings, name: '设置', icon: 'Settings', color: 'slate' },
