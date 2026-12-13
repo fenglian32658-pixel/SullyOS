@@ -3,6 +3,7 @@ import type { CharacterProfile, DialogueApiConfig } from '../../types';
 import { useOS } from '../../context/OSContext';
 import { useLocalBackHandler } from '../../hooks/useLocalBackHandler';
 import { describeDialogueApi } from '../../utils/characterApi';
+import { getConciseChatCharMode, setConciseChatCharMode, isConciseChatModeEnabled, type ConciseChatCharMode } from '../../utils/conciseChatMode';
 import Modal from '../os/Modal';
 import ApiSlotEditor from '../settings/ApiSlotEditor';
 
@@ -15,6 +16,7 @@ export default function CharacterApiPanel({
 }) {
   const { apiConfig, apiPresets } = useOS();
   const [isOpen, setIsOpen] = useState(false);
+  const [conciseMode, setConciseMode] = useState<ConciseChatCharMode>(() => getConciseChatCharMode(character.id));
 
   // 高于私聊角色名片 <dialog>（优先级 30），按返回键或 Escape 只关闭本弹窗，不误关名片。
   useLocalBackHandler(() => {
@@ -23,6 +25,7 @@ export default function CharacterApiPanel({
   }, 80, isOpen);
 
   return (
+    <>
     <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3 text-slate-800">
       <h3 className="text-xs font-bold text-slate-700">独立 API</h3>
       <p className="text-xs text-slate-600 break-words" data-testid="character-api-status">
@@ -68,5 +71,26 @@ export default function CharacterApiPanel({
         />
       </Modal>
     </section>
+    <section className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3 text-slate-800">
+      <h3 className="text-xs font-bold text-slate-700">简洁模式（此角色）</h3>
+      <p className="text-[11px] text-slate-400 leading-relaxed">
+        开启后此角色私聊/群聊回复变短：不复述、不重复、少废话。跟随全局时以「设置 → 聊天 → 简洁模式」为准（当前全局{isConciseChatModeEnabled() ? '开' : '关'}）。
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {([['follow', '跟随全局'], ['on', '开'], ['off', '关']] as [ConciseChatCharMode, string][]).map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => { setConciseChatCharMode(character.id, mode); setConciseMode(mode); }}
+            className={conciseMode === mode
+              ? 'px-3 py-2 text-xs font-bold rounded-xl bg-primary text-white active:scale-95 transition-transform'
+              : 'px-3 py-2 text-xs text-slate-500 rounded-xl bg-slate-100 active:scale-95 transition-transform'}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </section>
+    </>
   );
 }
