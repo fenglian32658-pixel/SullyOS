@@ -99,7 +99,6 @@ export const INSTALLED_APPS: AppConfig[] = [
   { id: AppID.Gallery, name: '相册', icon: 'Gallery', color: 'orange' },
   // iOS 包不带小红书，两个 App 不进桌面（docs/ios-package.md）；openApp 里另有一道闸。
   ...(packageHas('xiaohongshu') ? [
-    { id: AppID.XhsFreeRoam, name: '自由活动', icon: 'XhsFreeRoam', color: 'rose' },
   ] : []),
   { id: AppID.Appearance, name: '外观', icon: 'Appearance', color: 'slate' },
   { id: AppID.Settings, name: '设置', icon: 'Settings', color: 'slate' },
