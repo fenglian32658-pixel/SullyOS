@@ -5,11 +5,29 @@ import { useOS } from '../context/OSContext';
 import TokenImg from '../components/os/TokenImg';
 import { trackEvent } from '../utils/analytics';
 import {
-  CURRENCY_NAME, GIFT_CATALOG, loadWallet, saveWallet, applyTx, walletTotals,
+  CURRENCY_NAME, GIFT_CATALOG, GIFT_CATEGORIES, giftCategoryName,
+  loadWallet, saveWallet, applyTx, walletTotals,
   giftById, cartTotal, affectionOf, addAffection,
   generateGiftReaction, generateCartDecision,
-  type WalletStore, type GiftItem, type ShopOrder, type OrderItem,
+  upcomingBirthdays, birthdayGiftRecommendations, daysUntilBirthday, setBirthday,
+  BIRTHDAY_AFFECTION_BONUS,
+  type WalletStore, type GiftItem, type ShopOrder, type OrderItem, type GiftCategoryId,
 } from '../utils/tuziWallet';
+
+/** 礼物视觉：大 emoji + 渐变底色（不用外链图片）；旧订单找不到目录项时灰底兜底。 */
+const GiftVisual: React.FC<{ giftId: string; emoji: string; size?: 'lg' | 'sm' }> = ({ giftId, emoji, size = 'lg' }) => {
+  const gift = giftById(giftId);
+  return (
+    <div
+      className={size === 'lg'
+        ? 'h-24 rounded-2xl flex items-center justify-center text-5xl mb-3 shadow-inner'
+        : 'w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 shadow-inner'}
+      style={{ background: gift?.gradient || 'linear-gradient(135deg,#e2e8f0,#f1f5f9)' }}
+    >
+      <span className="drop-shadow-sm">{emoji}</span>
+    </div>
+  );
+};
 import { novelId } from '../utils/novelComments';
 
 type Tab = 'shop' | 'cart' | 'account' | 'records';
@@ -29,6 +47,7 @@ const ShopApp: React.FC = () => {
   const [giftNote, setGiftNote] = useState('');
   const [lastReaction, setLastReaction] = useState<{ charName: string; message: string; delta: number; refund: number } | null>(null);
   const [askCharId, setAskCharId] = useState<string>('');
+  const [category, setCategory] = useState<GiftCategoryId | 'all'>('all');
 
   const persist = (store: WalletStore) => { saveWallet(store); setWallet({ ...store }); };
 
@@ -58,6 +77,16 @@ const ShopApp: React.FC = () => {
     .filter((x): x is OrderItem => !!x);
   const cartSum = cartTotal(wallet.cart);
   const cartCount = wallet.cart.reduce((a, i) => a + i.qty, 0);
+  const birthdaysSoon = upcomingBirthdays(wallet, characters);
+  const visibleGifts = category === 'all' ? GIFT_CATALOG : GIFT_CATALOG.filter(g => g.category === category);
+
+  /** 生日一键送礼：打开送礼弹窗并预选角色与生日附言 */
+  const openBirthdayGift = (charId: string, gift?: GiftItem) => {
+    const pick = gift || birthdayGiftRecommendations(wallet.balance)[0] || GIFT_CATALOG[0];
+    setGiftTarget(pick);
+    setGiftCharId(charId);
+    setGiftNote('生日快乐！');
+  };
 
   const addToCart = (gift: GiftItem) => {
     const store = loadWallet();
@@ -105,9 +134,11 @@ const ShopApp: React.FC = () => {
     }
     setBusy(`${char.name} 正在拆礼物…`);
     try {
+      const birthdayDays = daysUntilBirthday(store.birthdays[char.id]);
       const reaction = await generateGiftReaction({
         apiConfig, char, user: userProfile, gift: giftTarget, qty: 1,
         total: giftTarget.price, affection: affectionOf(store, char.id), note: giftNote.trim() || undefined,
+        birthdayDaysUntil: birthdayDays,
       });
       applyTx(store, { kind: 'expense', amount: giftTarget.price, label: '送礼物', detail: `${giftTarget.emoji} ${giftTarget.name} → ${char.name}`, charId: char.id, charName: char.name });
       if (reaction.refundAmount > 0) {
@@ -127,7 +158,7 @@ const ShopApp: React.FC = () => {
       store.orders.unshift(order);
       persist(store);
       appendMemory(char.id,
-        `对方送了我${giftTarget.emoji}${giftTarget.name}（${giftTarget.price}兔子币）${giftNote.trim() ? `，附言「${giftNote.trim()}」` : ''}。我的反应：${reaction.message}`,
+        `对方送了我${giftTarget.emoji}${giftTarget.name}（${giftTarget.price}兔子币）${birthdayDays !== null && birthdayDays <= 3 ? `，这是${birthdayDays === 0 ? '我生日当天' : '提前给我'}的生日礼物，对方记得我的生日` : ''}${giftNote.trim() ? `，附言「${giftNote.trim()}」` : ''}。我的反应：${reaction.message}`,
         'gift');
       setLastReaction({ charName: char.name, message: reaction.message, delta: reaction.affectionDelta, refund: reaction.refundAmount });
       setGiftTarget(null); setGiftNote('');
@@ -232,12 +263,51 @@ const ShopApp: React.FC = () => {
           </div>
         )}
 
+        {birthdaysSoon.length > 0 && (
+          <div className="bg-gradient-to-br from-amber-100 to-rose-100 border border-amber-200 rounded-3xl p-4 mb-4">
+            {birthdaysSoon.map(b => (
+              <div key={b.charId} className="mb-3 last:mb-0">
+                <div className="font-black text-slate-800 text-sm">
+                  🎂 {b.charName} {b.days === 0 ? '今天生日！' : `还有 ${b.days} 天生日`}（{b.mmdd}）
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">生日送礼亲密度额外 +{BIRTHDAY_AFFECTION_BONUS}，他会记得你记得他的生日</p>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {birthdayGiftRecommendations(wallet.balance).map(g => (
+                    <button key={g.id} onClick={() => openBirthdayGift(b.charId, g)}
+                      className="px-2.5 py-1.5 rounded-full bg-white/85 text-xs font-bold text-slate-600 active:scale-95 transition-transform">
+                      {g.emoji} {g.name} · 🪙{g.price}
+                    </button>
+                  ))}
+                  <button onClick={() => openBirthdayGift(b.charId)}
+                    className="px-3 py-1.5 rounded-full bg-rose-500 text-white text-xs font-bold active:scale-95 transition-transform">
+                    去送生日礼物
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {tab === 'shop' && (
+          <>
+          <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1">
+            <button onClick={() => setCategory('all')}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${category === 'all' ? 'bg-rose-500 text-white' : 'bg-white border border-slate-200 text-slate-500'}`}>
+              全部
+            </button>
+            {GIFT_CATEGORIES.map(c => (
+              <button key={c.id} onClick={() => setCategory(c.id)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${category === c.id ? 'bg-rose-500 text-white' : 'bg-white border border-slate-200 text-slate-500'}`}>
+                {c.emoji} {c.name}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            {GIFT_CATALOG.map(gift => (
+            {visibleGifts.map(gift => (
               <div key={gift.id} className="bg-white rounded-3xl border border-rose-100/70 shadow-sm p-4">
-                <div className="text-4xl mb-2">{gift.emoji}</div>
+                <GiftVisual giftId={gift.id} emoji={gift.emoji} />
                 <div className="font-bold text-slate-800 text-sm">{gift.name}</div>
+                <div className="text-[10px] text-rose-400 font-bold mt-0.5">{giftCategoryName(gift.category)}</div>
                 <div className="text-xs text-slate-400 mt-0.5 leading-relaxed">{gift.desc}</div>
                 <div className="text-amber-500 font-black text-sm mt-2">🪙 {gift.price}</div>
                 <div className="flex gap-1.5 mt-3">
@@ -248,6 +318,7 @@ const ShopApp: React.FC = () => {
               </div>
             ))}
           </div>
+          </>
         )}
 
         {tab === 'cart' && (
@@ -255,7 +326,7 @@ const ShopApp: React.FC = () => {
             {cartItems.length === 0 && <p className="text-sm text-slate-400 bg-white rounded-3xl border border-rose-100/70 p-5 text-center">购物车是空的，去商店挑点东西吧</p>}
             {cartItems.map(item => (
               <div key={item.giftId} className="bg-white rounded-3xl border border-rose-100/70 shadow-sm p-4 flex items-center gap-3">
-                <span className="text-3xl">{item.emoji}</span>
+                <GiftVisual giftId={item.giftId} emoji={item.emoji} size="sm" />
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-slate-800 text-sm">{item.name}</div>
                   <div className="text-xs text-amber-500 font-bold">🪙 {item.price} × {item.qty} = {item.price * item.qty}</div>
@@ -320,6 +391,34 @@ const ShopApp: React.FC = () => {
                 <p className="text-[11px] text-slate-400 mt-3">送礼、叫他买、打赏都会影响亲密度；角色觉得礼物太多/太少/不合适时会拒绝或退还。</p>
               </section>
             )}
+            {characters.length > 0 && (
+              <section className="bg-white rounded-3xl border border-rose-100/70 shadow-sm p-4">
+                <h3 className="font-black text-slate-800 mb-1">🎂 角色生日</h3>
+                <p className="text-[11px] text-slate-400 mb-3">原角色档案没有生日，在这里设置（只记月日）。生日当天和提前 3 天打开商店会提醒你送礼，生日送礼亲密度额外 +{BIRTHDAY_AFFECTION_BONUS}。</p>
+                <div className="space-y-2.5">
+                  {characters.map(c => {
+                    const mmdd = wallet.birthdays[c.id] || '';
+                    const days = daysUntilBirthday(mmdd);
+                    return (
+                      <div key={c.id} className="flex items-center gap-2.5">
+                        <TokenImg value={c.avatar} className="w-8 h-8 rounded-full object-cover" />
+                        <span className="text-sm font-bold text-slate-700 w-20 truncate">{c.name}</span>
+                        <input type="date" value={mmdd ? `2000-${mmdd}` : ''}
+                          onChange={e => {
+                            const store = loadWallet();
+                            setBirthday(store, c.id, e.target.value ? e.target.value.slice(5) : '');
+                            persist(store);
+                          }}
+                          className="flex-1 min-w-0 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs outline-none" />
+                        <span className="text-[11px] font-bold text-rose-500 w-16 text-right">
+                          {days === null ? '未设置' : days === 0 ? '今天生日🎉' : `还有${days}天`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             <section>
               <h3 className="font-black text-slate-800 mb-2">收支明细</h3>
               <div className="space-y-2">
@@ -345,6 +444,9 @@ const ShopApp: React.FC = () => {
             {wallet.orders.length === 0 && <p className="text-sm text-slate-400 bg-white rounded-3xl border border-rose-100/70 p-5 text-center">还没有订单或礼物记录</p>}
             {wallet.orders.map(order => (
               <div key={order.id} className="bg-white rounded-3xl border border-rose-100/70 shadow-sm p-4">
+                <div className="flex gap-1.5 mb-2">
+                  {order.items.map(i => <GiftVisual key={i.giftId} giftId={i.giftId} emoji={i.emoji} size="sm" />)}
+                </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-slate-800 text-sm">
                     {order.items.map(i => `${i.emoji}${i.name}×${i.qty}`).join('、')}
@@ -372,9 +474,17 @@ const ShopApp: React.FC = () => {
       {giftTarget && (
         <div className="absolute inset-0 bg-black/40 z-30 flex items-end" onClick={() => setGiftTarget(null)}>
           <div className="bg-white w-full rounded-t-[2rem] p-6 pb-10" onClick={e => e.stopPropagation()}>
-            <div className="text-center text-5xl mb-2">{giftTarget.emoji}</div>
+            <div className="max-w-[180px] mx-auto"><GiftVisual giftId={giftTarget.id} emoji={giftTarget.emoji} /></div>
             <div className="text-center font-black text-slate-800">{giftTarget.name} · 🪙 {giftTarget.price}</div>
             <p className="text-center text-xs text-slate-400 mt-1 mb-4">送给谁？角色会按自己的性格反应，太贵重可能会拒绝或退还一部分</p>
+            {(() => {
+              const days = daysUntilBirthday(wallet.birthdays[giftCharId]);
+              return days !== null && days <= 3 ? (
+                <p className="text-center text-xs font-bold text-amber-600 bg-amber-50 rounded-full py-1.5 mb-3">
+                  🎂 {days === 0 ? '今天是他的生日' : `还有 ${days} 天是他的生日`}，生日送礼亲密度额外 +{BIRTHDAY_AFFECTION_BONUS}
+                </p>
+              ) : null;
+            })()}
             <div className="flex flex-wrap gap-2 justify-center mb-4">
               {characters.map(c => (
                 <button key={c.id} onClick={() => setGiftCharId(c.id)}

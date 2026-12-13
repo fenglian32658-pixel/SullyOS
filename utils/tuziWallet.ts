@@ -14,22 +14,52 @@ export const TIP_MAX = 200; // 单次打赏上限，防刷
 const STORE_KEY = 'tuzi:wallet:v1';
 const TIP_COOLDOWN_MS = 5 * 60 * 1000; // 同一本书求打赏冷却 5 分钟
 
+export type GiftCategoryId = 'fresh' | 'plush' | 'useful' | 'precious';
+
+export interface GiftCategory { id: GiftCategoryId; name: string; emoji: string; }
+
+export const GIFT_CATEGORIES: GiftCategory[] = [
+  { id: 'fresh', name: '鲜花甜品', emoji: '🌸' },
+  { id: 'plush', name: '玩偶陪伴', emoji: '🧸' },
+  { id: 'useful', name: '实用好物', emoji: '🎁' },
+  { id: 'precious', name: '贵重心意', emoji: '💎' },
+];
+
 export interface GiftItem {
   id: string; name: string; emoji: string; price: number; desc: string;
+  category: GiftCategoryId;
+  /** 卡片渐变底色（CSS background 值，不用外链图片防失效） */
+  gradient: string;
 }
 
+// 旧礼物 id 全部保留，旧订单/购物车能继续显示；新增礼物只追加新 id。
 export const GIFT_CATALOG: GiftItem[] = [
-  { id: 'flower', name: '一束小花', emoji: '💐', price: 18, desc: '不大，但心意到了' },
-  { id: 'milktea', name: '奶茶', emoji: '🧋', price: 25, desc: '三分糖去冰' },
-  { id: 'cake', name: '小蛋糕', emoji: '🍰', price: 38, desc: '草莓味的' },
-  { id: 'book', name: '一本书', emoji: '📚', price: 58, desc: '挑了很久才选的' },
-  { id: 'plush', name: '兔子玩偶', emoji: '🐰', price: 88, desc: '软乎乎的兔子机同款' },
-  { id: 'game', name: '游戏卡带', emoji: '🎮', price: 128, desc: '一起玩的那种' },
-  { id: 'scarf', name: '围巾', emoji: '🧣', price: 168, desc: '冬天用得上' },
-  { id: 'perfume', name: '香水', emoji: '🌸', price: 268, desc: '淡淡的花香' },
-  { id: 'watch', name: '手表', emoji: '⌚', price: 520, desc: '有点贵重了' },
-  { id: 'necklace', name: '项链', emoji: '💎', price: 888, desc: '非常贵重，慎重' },
+  { id: 'flower', name: '一束小花', emoji: '💐', price: 18, desc: '不大，但心意到了', category: 'fresh', gradient: 'linear-gradient(135deg,#ffe4ec,#ffd6a5)' },
+  { id: 'milktea', name: '奶茶', emoji: '🧋', price: 25, desc: '三分糖去冰', category: 'fresh', gradient: 'linear-gradient(135deg,#fde68a,#fca5a5)' },
+  { id: 'cake', name: '小蛋糕', emoji: '🍰', price: 38, desc: '草莓味的', category: 'fresh', gradient: 'linear-gradient(135deg,#fbcfe8,#fef3c7)' },
+  { id: 'macaron', name: '马卡龙礼盒', emoji: '🍬', price: 48, desc: '五颜六色的一小盒', category: 'fresh', gradient: 'linear-gradient(135deg,#ddd6fe,#fbcfe8)' },
+  { id: 'fruit', name: '水果篮', emoji: '🧺', price: 68, desc: '新鲜的，拎着有点沉', category: 'fresh', gradient: 'linear-gradient(135deg,#bbf7d0,#fde68a)' },
+  { id: 'plush', name: '兔子玩偶', emoji: '🐰', price: 88, desc: '软乎乎的兔子机同款', category: 'plush', gradient: 'linear-gradient(135deg,#fce7f3,#e0e7ff)' },
+  { id: 'catplush', name: '猫咪抱枕', emoji: '🐱', price: 78, desc: '抱着睡刚刚好', category: 'plush', gradient: 'linear-gradient(135deg,#ffedd5,#fce7f3)' },
+  { id: 'pillow', name: '云朵抱枕', emoji: '☁️', price: 98, desc: '软得像一团云', category: 'plush', gradient: 'linear-gradient(135deg,#e0f2fe,#ede9fe)' },
+  { id: 'blanket', name: '毛绒小毯子', emoji: '🛋️', price: 118, desc: '追剧时盖腿上', category: 'plush', gradient: 'linear-gradient(135deg,#fef3c7,#fecdd3)' },
+  { id: 'notebook', name: '手账本', emoji: '📓', price: 36, desc: '纸质很好，适合写点什么', category: 'useful', gradient: 'linear-gradient(135deg,#e7e5e4,#fef3c7)' },
+  { id: 'mug', name: '马克杯', emoji: '☕', price: 48, desc: '每天都会用到的那种', category: 'useful', gradient: 'linear-gradient(135deg,#dbeafe,#ffedd5)' },
+  { id: 'book', name: '一本书', emoji: '📚', price: 58, desc: '挑了很久才选的', category: 'useful', gradient: 'linear-gradient(135deg,#d1fae5,#dbeafe)' },
+  { id: 'game', name: '游戏卡带', emoji: '🎮', price: 128, desc: '一起玩的那种', category: 'useful', gradient: 'linear-gradient(135deg,#c7d2fe,#fbcfe8)' },
+  { id: 'scarf', name: '围巾', emoji: '🧣', price: 168, desc: '冬天用得上', category: 'useful', gradient: 'linear-gradient(135deg,#fecdd3,#e0e7ff)' },
+  { id: 'headphones', name: '耳机', emoji: '🎧', price: 198, desc: '音质不错，听歌专用', category: 'useful', gradient: 'linear-gradient(135deg,#e2e8f0,#c7d2fe)' },
+  { id: 'perfume', name: '香水', emoji: '🌸', price: 268, desc: '淡淡的花香', category: 'precious', gradient: 'linear-gradient(135deg,#fbcfe8,#ddd6fe)' },
+  { id: 'brooch', name: '小胸针', emoji: '✨', price: 288, desc: '别在外套上很好看', category: 'precious', gradient: 'linear-gradient(135deg,#fef9c3,#fbcfe8)' },
+  { id: 'bracelet', name: '手链', emoji: '📿', price: 368, desc: '细细的一条，很衬手腕', category: 'precious', gradient: 'linear-gradient(135deg,#ccfbf1,#fde68a)' },
+  { id: 'watch', name: '手表', emoji: '⌚', price: 520, desc: '有点贵重了', category: 'precious', gradient: 'linear-gradient(135deg,#e2e8f0,#fef3c7)' },
+  { id: 'ring', name: '戒指', emoji: '💍', price: 668, desc: '含义有点重，想清楚再送', category: 'precious', gradient: 'linear-gradient(135deg,#ffe4e6,#ede9fe)' },
+  { id: 'necklace', name: '项链', emoji: '💎', price: 888, desc: '非常贵重，慎重', category: 'precious', gradient: 'linear-gradient(135deg,#cffafe,#ddd6fe)' },
 ];
+
+export function giftCategoryName(id: GiftCategoryId): string {
+  return GIFT_CATEGORIES.find(c => c.id === id)?.name ?? '礼物';
+}
 
 export interface WalletTx {
   id: string;
@@ -76,13 +106,15 @@ export interface WalletStore {
   orders: ShopOrder[];
   /** 角色亲密度 0-100，默认 50；原角色档案没有好感字段，存在这里 */
   affection: Record<string, number>;
+  /** 角色生日 'MM-DD'（原角色档案没有生日字段，存在钱包里随备份一起走） */
+  birthdays: Record<string, string>;
   pendingMemories: PendingMemory[];
   tipCooldown: Record<string, number>;
 }
 
 const emptyStore = (): WalletStore => ({
   balance: 0, seeded: false, txs: [], cart: [], orders: [],
-  affection: {}, pendingMemories: [], tipCooldown: {},
+  affection: {}, birthdays: {}, pendingMemories: [], tipCooldown: {},
 });
 
 export function loadWallet(): WalletStore {
@@ -95,6 +127,7 @@ export function loadWallet(): WalletStore {
         cart: Array.isArray(p.cart) ? p.cart : [],
         orders: Array.isArray(p.orders) ? p.orders : [],
         affection: p.affection && typeof p.affection === 'object' ? p.affection : {},
+        birthdays: p.birthdays && typeof p.birthdays === 'object' ? p.birthdays : {},
         pendingMemories: Array.isArray(p.pendingMemories) ? p.pendingMemories : [],
         tipCooldown: p.tipCooldown && typeof p.tipCooldown === 'object' ? p.tipCooldown : {},
       };
@@ -158,6 +191,65 @@ export function giftById(id: string): GiftItem | undefined {
 
 export function cartTotal(cart: CartItem[]): number {
   return cart.reduce((acc, item) => acc + (giftById(item.giftId)?.price ?? 0) * item.qty, 0);
+}
+
+// ---------- 角色生日 ----------
+export const BIRTHDAY_WINDOW_DAYS = 3; // 提前 3 天开始提醒
+export const BIRTHDAY_AFFECTION_BONUS = 5; // 生日窗口内送礼（未被拒绝）额外亲密度
+
+/** 校验并规范化 'MM-DD'，不合法返回 ''。2 月 29 日允许，非闰年按 2 月 28 日算。 */
+export function normalizeBirthday(value: string): string {
+  const m = /^(\d{1,2})-(\d{1,2})$/.exec((value || '').trim());
+  if (!m) return '';
+  const month = Number(m[1]); const day = Number(m[2]);
+  const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (!maxDay || day < 1 || day > maxDay) return '';
+  return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function setBirthday(store: WalletStore, charId: string, mmdd: string): void {
+  const normalized = normalizeBirthday(mmdd);
+  if (normalized) store.birthdays[charId] = normalized;
+  else delete store.birthdays[charId];
+  saveWallet(store);
+}
+
+/** 距下一次生日还有几天（今天生日=0）；没设/不合法返回 null。 */
+export function daysUntilBirthday(mmdd: string | undefined, now = new Date()): number | null {
+  const normalized = normalizeBirthday(mmdd || '');
+  if (!normalized) return null;
+  const [month, day] = normalized.split('-').map(Number);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const occurrence = (year: number) => {
+    const d = new Date(year, month - 1, day);
+    // 2 月 29 日在非闰年会滚到 3 月 1 日，拉回 2 月 28 日
+    if (d.getMonth() !== month - 1) return new Date(year, month - 1, 0);
+    return d;
+  };
+  let next = occurrence(today.getFullYear());
+  if (next.getTime() < today.getTime()) next = occurrence(today.getFullYear() + 1);
+  return Math.round((next.getTime() - today.getTime()) / 86400000);
+}
+
+export interface UpcomingBirthday { charId: string; charName: string; mmdd: string; days: number; }
+
+export function upcomingBirthdays(
+  store: WalletStore,
+  characters: Pick<CharacterProfile, 'id' | 'name'>[],
+  withinDays = BIRTHDAY_WINDOW_DAYS,
+): UpcomingBirthday[] {
+  return characters
+    .map(c => ({ charId: c.id, charName: c.name, mmdd: store.birthdays[c.id] || '', days: daysUntilBirthday(store.birthdays[c.id]) }))
+    .filter((x): x is UpcomingBirthday => x.days !== null && x.days <= withinDays)
+    .sort((a, b) => a.days - b.days);
+}
+
+/** 生日推荐礼物：蛋糕/鲜花打头，再按余额挑一件像样的，贵重款只在买得起时推。 */
+export function birthdayGiftRecommendations(balance: number): GiftItem[] {
+  const picks = ['cake', 'flower', 'plush', 'perfume', 'necklace']
+    .map(id => giftById(id)).filter((g): g is GiftItem => !!g);
+  const affordable = picks.filter(g => g.price <= balance);
+  return (affordable.length ? affordable : picks.slice(0, 3)).slice(0, 4);
 }
 
 // ---------- LLM 调用（与小说评论一致的写法） ----------
@@ -282,16 +374,25 @@ function fallbackReaction(total: number): GiftReaction {
 export async function generateGiftReaction(args: {
   apiConfig: APIConfig; char: CharacterProfile; user: UserProfile;
   gift: GiftItem; qty: number; total: number; affection: number; note?: string;
+  /** 距角色生日天数（0=今天）；在提醒窗口内带生日语境并加亲密度加成 */
+  birthdayDaysUntil?: number | null;
 }): Promise<GiftReaction> {
-  const { apiConfig, char, user, gift, qty, total, affection, note } = args;
+  const { apiConfig, char, user, gift, qty, total, affection, note, birthdayDaysUntil } = args;
+  const isBirthdayGift = typeof birthdayDaysUntil === 'number' && birthdayDaysUntil <= BIRTHDAY_WINDOW_DAYS;
+  const withBirthdayBonus = (r: GiftReaction): GiftReaction => (
+    isBirthdayGift && r.verdict !== 'refuse'
+      ? { ...r, affectionDelta: clamp(r.affectionDelta + BIRTHDAY_AFFECTION_BONUS, -10, 20) }
+      : r
+  );
   const api = resolveDialogueApi(apiConfig, char);
-  if (!hasApi(api)) return fallbackReaction(total);
+  if (!hasApi(api)) return withBirthdayBonus(fallbackReaction(total));
   try {
     const messages = await ContextBuilder.buildCharacterRequest(
       { char, user, scene: 'apps.bank', instructions: [
         '对方送你一份虚拟礼物，你要严格按你的性格、经济观、喜好和你们的关系反应，不要无条件开心接受。',
         '四种结果选一：accept=欣然接受；refuse=拒绝（太贵重/不喜欢/关系没到那份上/性格使然）；too_much=觉得太多了不好意思，收下一部分退一部分；too_little=觉得太少了/敷衍，有点小失望或吐槽。',
         '亲密度变化 affectionDelta：接受 +3~+8，太多了 +5~+10，太少了 -2~+2，拒绝 -3~+2（看语气）。',
+        ...(isBirthdayGift ? [`这份礼物是生日礼物：${birthdayDaysUntil === 0 ? '今天就是你的生日' : `还有 ${birthdayDaysUntil} 天就是你的生日，对方提前送的`}。反应里要带生日语境（惊喜/感动/别扭都按性格来），记住对方记得你的生日。`] : []),
         '只输出 JSON，不要解释。',
       ].join('\n') },
       [{ role: 'user', content: `${user.name || '对方'} 送你：${gift.emoji} ${gift.name} ×${qty}，价值 ${total} 兔子币（普通礼物约20-90，贵重礼物500以上）。你们当前亲密度约 ${affection}/100。${note ? `附言：「${note}」` : ''}\n\n只输出 JSON：{"verdict":"accept|refuse|too_much|too_little","message":"你的反应，一到两句口语，符合性格","affectionDelta":整数,"refundRatio":0到1的小数，拒绝填1，太多了填退还比例，其余填0}` }],
@@ -302,15 +403,15 @@ export async function generateGiftReaction(args: {
       const ratio = verdict === 'refuse' ? 1
         : verdict === 'too_much' ? clamp(typeof parsed.refundRatio === 'number' ? parsed.refundRatio : 0.5, 0.1, 0.9)
         : 0;
-      return {
+      return withBirthdayBonus({
         verdict,
         message: String(parsed.message || '谢谢你。').slice(0, 200),
         affectionDelta: clamp(Math.round(typeof parsed.affectionDelta === 'number' ? parsed.affectionDelta : 3), -10, 15),
         refundAmount: Math.round(total * ratio),
-      };
+      });
     }
   } catch { /* 兜底 */ }
-  return fallbackReaction(total);
+  return withBirthdayBonus(fallbackReaction(total));
 }
 
 // ---------- 购物车：叫他买 ----------
