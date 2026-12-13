@@ -162,6 +162,7 @@ import { exportMcdLocal } from '../utils/mcdMcpClient';
 import { exportMcpLocal } from '../utils/mcpClient';
 import { exportHome3DLocal } from '../utils/home3DBackup';
 import { exportDesktopSkinLocal } from '../utils/desktopSkinBackup';
+import { exportTuziLocalBackup, importTuziLocalBackup } from '../utils/tuziLocalBackup';
 import {
   assertSupportedSullyBackup,
   buildBackupChannelMeta,
@@ -4582,6 +4583,7 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
               // 桌面电子宠物主题的主色调偏好（账号级 localStorage）。room_card 涓流卡片本身
               // 是普通消息、随 messages store 一起导出，这里只补带走这个纯外观偏好。
               gotchiAccentHue: (mode === 'text_only' || mode === 'full') ? (() => { try { const s = localStorage.getItem('tama_accent_hue'); return s !== null ? s : undefined; } catch { return undefined; } })() : undefined,
+              tuziLocalData: (mode === 'text_only' || mode === 'full') ? exportTuziLocalBackup() : undefined,
           };
 
           // 主动消息 2.0 的全局配置（Worker 地址 / 密钥 / 即时对话开关）。它存在独立的
@@ -5531,6 +5533,7 @@ export const OSProvider: React.FC<{ children: React.ReactNode }> = ({ children }
           restoreStoryTheaterAppearanceSetting(data.storyTheaterAppearance);
           if (data.dreamCollection && typeof data.dreamCollection === 'object') localStorage.setItem('os_dream_collection', JSON.stringify(data.dreamCollection));
           if (typeof data.gotchiAccentHue === 'string' && /^\d+$/.test(data.gotchiAccentHue)) localStorage.setItem('tama_accent_hue', data.gotchiAccentHue);
+          if (!mediaOnly) importTuziLocalBackup(data.tuziLocalData);
           if (data.eventNotifFlags && typeof data.eventNotifFlags === 'object') {
               const { privateLocalExcluded } = await import('../utils/userSpaceBackup');
               for (const [key, val] of Object.entries(data.eventNotifFlags)) {

@@ -4123,6 +4123,8 @@ export interface FullBackupData {
     helpDeskHistory?: import('./utils/sullyHelpHistory').HelpRecord[];
     /** 纯文字备份单独携带收藏索引，不覆盖整个资源库。 */
     contentFavoritesIndex?: unknown;
+    /** 兔子机新增本机数据（剧情见面/小说评论/作者专区/钱包/简洁模式/阅读进度），旧备份无此字段。 */
+    tuziLocalData?: import('./utils/tuziLocalBackup').TuziLocalBackup;
     timestamp: number;
     version: number;
     /** 导出这份备份时的版本通道（用于正式版恢复前的兼容性检查与提醒）。 */
