@@ -7,6 +7,10 @@ import {
   loadNovelProgress, saveNovelProgress, novelId,
   generateCharacterComment, generatePasserbyComments, generateCommentReply,
 } from '../../utils/novelComments';
+import {
+  loadWallet, applyTx, affectionOf, addAffection, saveWallet,
+  generateCharacterTip, generatePasserbyTip, CURRENCY_NAME,
+} from '../../utils/tuziWallet';
 
 interface NovelReaderProps {
   book: NovelBook;
@@ -58,6 +62,39 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
       const list = await generatePasserbyComments({ apiConfig, book, chapter });
       pushComments(list.map(p => ({ id: novelId('cmt'), bookId: book.id, chapterIndex, authorKind: 'passerby' as const, authorId: p.authorName, authorName: p.authorName, content: p.content, createdAt: Date.now(), likes: Math.floor(Math.random() * 200) })));
     } catch (e) { addToast(e instanceof Error ? e.message : '评论生成失败', 'error'); }
+    finally { setBusy(''); }
+  };
+
+  /** 求打赏：1-2 个角色 + 偶尔路人打赏兔子币，收入进账户，评论区留打赏记录。冷却防刷。 */
+  const askTips = async () => {
+    if (!chapter || busy) return;
+    const wallet = loadWallet();
+    const last = wallet.tipCooldown[book.id] || 0;
+    if (Date.now() - last < 5 * 60 * 1000) { addToast('刚求过打赏，让读者缓一缓（5 分钟冷却）', 'info'); return; }
+    wallet.tipCooldown[book.id] = Date.now();
+    saveWallet(wallet);
+    setBusy('读者们正在掏兔子币…');
+    try {
+      const picks = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(2, pool.length));
+      let total = 0;
+      for (const char of picks) {
+        const tip = await generateCharacterTip({ apiConfig, char, user: userProfile, book, chapter, affection: affectionOf(loadWallet(), char.id) });
+        const w = loadWallet();
+        applyTx(w, { kind: 'income', amount: tip.amount, label: '小说打赏', detail: `${char.name} 打赏《${book.title}》· ${tip.item}`, charId: char.id, charName: char.name, bookId: book.id });
+        addAffection(w, char.id, 1);
+        saveWallet(w);
+        total += tip.amount;
+        pushComments([{ id: novelId('cmt'), bookId: book.id, chapterIndex, authorKind: 'character', authorId: char.id, authorName: char.name, content: tip.message, createdAt: Date.now(), likes: Math.floor(Math.random() * 80), tip: { amount: tip.amount, item: tip.item } }]);
+      }
+      if (Math.random() < 0.6) {
+        const tip = generatePasserbyTip();
+        const w = loadWallet();
+        applyTx(w, { kind: 'income', amount: tip.amount, label: '小说打赏', detail: `${tip.authorName} 打赏《${book.title}》· ${tip.item}`, bookId: book.id });
+        total += tip.amount;
+        pushComments([{ id: novelId('cmt'), bookId: book.id, chapterIndex, authorKind: 'passerby', authorId: tip.authorName, authorName: tip.authorName, content: tip.message, createdAt: Date.now(), likes: Math.floor(Math.random() * 120), tip: { amount: tip.amount, item: tip.item } }]);
+      }
+      if (total > 0) addToast(`收到打赏 ${total} ${CURRENCY_NAME}，已进账户，去商店花吧`, 'success');
+    } catch (e) { addToast(e instanceof Error ? e.message : '打赏失败', 'error'); }
     finally { setBusy(''); }
   };
 
@@ -121,6 +158,7 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
             <div className="flex gap-2 mb-5">
               <button onClick={askCharacters} disabled={!!busy} className="flex-1 py-2.5 rounded-2xl bg-slate-900 text-white text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">让角色来评论</button>
               <button onClick={askPassersby} disabled={!!busy} className={`flex-1 py-2.5 rounded-2xl border text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform ${card}`}>路人读者评论</button>
+              <button onClick={askTips} disabled={!!busy} className="flex-1 py-2.5 rounded-2xl bg-amber-400 text-white text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">求打赏 🪙</button>
             </div>
             {busy && <div className="text-sm opacity-70 mb-4">{busy}</div>}
             <div className="space-y-4">
@@ -133,6 +171,7 @@ const NovelReader: React.FC<NovelReaderProps> = ({ book, characters, userProfile
                       {char ? <TokenImg value={char.avatar} className="w-8 h-8 rounded-full object-cover" /> : <div className="w-8 h-8 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-xs font-black">{c.authorName[0]}</div>}
                       <span className="font-bold text-sm">{c.authorName}</span>
                       {c.authorKind === 'character' && <span className="text-[10px] bg-rose-100 text-rose-500 px-1.5 py-0.5 rounded-full font-bold">角色</span>}
+                      {c.tip && <span className="text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
                       <span className="ml-auto text-[11px] opacity-50">♥ {c.likes}</span>
                     </div>
                     {parent && <div className="text-xs opacity-60 mb-1">回复 {parent.authorName}：「{parent.content.slice(0, 40)}」</div>}

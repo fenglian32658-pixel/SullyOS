@@ -7,6 +7,7 @@ import { ContextBuilder } from './context';
 import { resolveDialogueApi } from './characterApi';
 import { safeResponseJson, extractContent, formatApiErrorPayload } from './safeApi';
 import { deriveNovelChapters, novelId, type NovelComment } from './novelComments';
+import { maybeOfflineTip, maybeProactiveGift } from './tuziWallet';
 
 export interface NovelCheckin {
   id: string;
@@ -226,10 +227,13 @@ export async function runAuthorCatchUp(args: {
             purpose: '小说离线评论',
           });
           if (content) {
+            // 离线评论小概率附带打赏，收入进兔子币账户
+            const tip = maybeOfflineTip({ char, book, createdAt: ts });
             newComments.push({
               id: novelId('cmt'), bookId: book.id, chapterIndex,
               authorKind: 'character', authorId: char.id, authorName: char.name,
               content, createdAt: ts, likes: Math.floor(Math.random() * 50),
+              ...(tip ? { tip: { amount: tip.amount, item: tip.item } } : {}),
             });
             offlineAdded += 1;
           }
@@ -244,6 +248,16 @@ export async function runAuthorCatchUp(args: {
             store.guestbook.push({ id: novelId('gb'), charId: char.id, charName: char.name, content, createdAt: ts });
             offlineAdded += 1;
             saveAuthorStore(store);
+            // 角色小概率主动送礼，订单记在商店，记忆待打开商店时补写
+            const giftOrder = maybeProactiveGift({ char, createdAt: ts });
+            if (giftOrder) {
+              store.guestbook.push({
+                id: novelId('gb'), charId: char.id, charName: char.name,
+                content: `给你买了${giftOrder.items.map(i => `${i.emoji}${i.name}`).join('、')}，去商店记录里看。${giftOrder.reaction || ''}`,
+                createdAt: ts,
+              });
+              saveAuthorStore(store);
+            }
           }
         }
       }

@@ -7,6 +7,7 @@ import {
   loadAuthorStore, loadAllNovelComments, localDateKey,
   runAuthorCatchUp, setOfflineEnabled, type NovelAuthorStore,
 } from '../../utils/novelAuthor';
+import { loadWallet, walletTotals, CURRENCY_NAME } from '../../utils/tuziWallet';
 
 interface NovelAuthorZoneProps {
   novels: NovelBook[];
@@ -55,7 +56,10 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
     const comments = loadAllNovelComments();
     const checkinDays = new Set(store.checkins.map(c => c.date)).size;
     const todayCount = store.checkins.filter(c => c.date === localDateKey(Date.now())).length;
-    return { works: novels.length, words, chapters, commentCount: comments.length, checkinDays, todayCount, comments };
+    const wallet = loadWallet();
+    const totals = walletTotals(wallet);
+    const recentTips = wallet.txs.filter(tx => tx.kind === 'income' && tx.label.includes('打赏')).slice(0, 5);
+    return { works: novels.length, words, chapters, commentCount: comments.length, checkinDays, todayCount, comments, balance: wallet.balance, tipIncome: totals.tipIncome, recentTips };
   }, [novels, store]);
 
   const recentComments = useMemo(
@@ -73,7 +77,7 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
     { label: '章节', value: String(stats.chapters) },
     { label: '评论', value: String(stats.commentCount) },
     { label: '打卡天数', value: String(stats.checkinDays) },
-    { label: '今日打卡', value: String(stats.todayCount) },
+    { label: '打赏收入', value: `🪙${stats.tipIncome}` },
   ];
 
   return (
@@ -99,6 +103,26 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
               <div className="text-[11px] text-slate-400 mt-0.5">{s.label}</div>
             </div>
           ))}
+        </section>
+
+        {/* 账户与打赏收入 */}
+        <section className="bg-gradient-to-br from-amber-300 to-rose-300 rounded-3xl p-4 text-white shadow-sm">
+          <div className="flex items-end justify-between">
+            <div>
+              <div className="text-xs opacity-80 font-bold">兔子币余额</div>
+              <div className="text-3xl font-black">🪙 {stats.balance}</div>
+            </div>
+            <div className="text-right text-xs font-bold opacity-90">累计打赏收入 {stats.tipIncome} {CURRENCY_NAME}<br />去桌面「商店」买礼物</div>
+          </div>
+          {stats.recentTips.length > 0 && (
+            <div className="mt-3 space-y-1">
+              {stats.recentTips.map(tx => (
+                <div key={tx.id} className="flex justify-between text-xs font-bold bg-white/20 rounded-xl px-3 py-1.5">
+                  <span className="truncate">{tx.detail || tx.label}</span><span>+{tx.amount}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* 离线评论开关 */}
@@ -183,6 +207,7 @@ const NovelAuthorZone: React.FC<NovelAuthorZoneProps> = ({ novels, characters, u
             {recentComments.map(c => (
               <div key={c.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3">
                 <div className="text-xs text-slate-400"><span className="font-bold text-slate-600">{c.authorName}</span> · 《{bookTitle(c.bookId)}》第{c.chapterIndex + 1}章 · {fmtTime(c.createdAt)}</div>
+                {c.tip && <span className="inline-block text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded-full font-bold mt-1">🪙 打赏 {c.tip.amount} · {c.tip.item}</span>}
                 <div className="text-sm text-slate-700 mt-0.5 leading-relaxed">{c.content}</div>
               </div>
             ))}

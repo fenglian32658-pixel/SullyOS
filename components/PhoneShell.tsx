@@ -55,7 +55,7 @@ const FAQApp = lazyApp(() => import('../apps/FAQApp'));
 const GameApp = lazyApp(() => import('../apps/GameApp'));
 const WorldbookApp = lazyApp(() => import('../apps/WorldbookApp'));
 const NovelApp = lazyApp(() => import('../apps/NovelApp'));
-const BankApp = lazyApp(() => import('../apps/BankApp'));
+const BankApp = lazyApp(() => import('../apps/ShopApp')); // 兔子机：AppID.Bank 改为虚拟商店，旧 BankApp 代码保留
 const XhsStockApp = lazyApp(() => import('../apps/XhsStockApp'));
 const XhsFreeRoamApp = lazyApp(() => import('../apps/XhsFreeRoamApp'));
 const BrowserApp = lazyApp(() => import('../apps/BrowserApp'));

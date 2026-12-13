@@ -17,6 +17,8 @@ export interface NovelComment {
   replyToId?: string;
   createdAt: number;
   likes: number;
+  /** 打赏记录（兔子币），有则评论区显示打赏徽章 */
+  tip?: { amount: number; item: string };
 }
 
 const STORE_KEY = 'tuzi:novel-comments:v1';

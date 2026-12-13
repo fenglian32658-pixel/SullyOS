@@ -38,6 +38,7 @@ import {
   Planet,
   Wrench,
   HouseLine,
+  ShoppingBag,
 } from '@phosphor-icons/react';
 
 // SVG 图标库 - Phosphor Icons
@@ -79,6 +80,7 @@ export const Icons: Record<string, React.FC<{ className?: string }>> = {
   VRWorld: ({ className }) => <Planet className={className} weight="regular" />,
   CharCreatorDev: ({ className }) => <Wrench className={className} weight="regular" />,
   WorldHome: ({ className }) => <HouseLine className={className} weight="regular" />,
+  Shop: ({ className }) => <ShoppingBag className={className} weight="regular" />,
 };
 
 // 兔子机分支：已移除玩乐类 App（小小窝/查手机/交换日记/Spark/TRPG/笔友会/写歌/彼方/都市人生/攻略本/特别时光/自习室/存钱罐/时光契约/热点/音乐），仅从桌面下架，代码保留。
@@ -98,6 +100,7 @@ export const INSTALLED_APPS: AppConfig[] = [
   { id: AppID.Worldbook, name: '世界书', icon: 'Worldbook', color: 'indigo' },
   { id: AppID.Gallery, name: '相册', icon: 'Gallery', color: 'orange' },
   { id: AppID.Novel, name: '小说', icon: 'Novel', color: 'rose' }, // 兔子机：笔友会恢复并改名小说
+  { id: AppID.Bank, name: '商店', icon: 'Shop', color: 'amber' }, // 兔子机：复用存钱罐入口做虚拟商店，旧 BankApp 代码保留
   // iOS 包不带小红书，两个 App 不进桌面（docs/ios-package.md）；openApp 里另有一道闸。
   ...(packageHas('xiaohongshu') ? [
   ] : []),
